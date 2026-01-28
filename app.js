@@ -143,8 +143,7 @@ const App = {
 
         // Logout
         if (!document.getElementById('logout-btn-container')) {
-            if (document.querySelector('.sidebar')) {
-                document.querySelector('.sidebar').insertAdjacentHTML('beforeend', `
+            document.querySelector('.sidebar').insertAdjacentHTML('beforeend', `
                 <div id="logout-btn-container" style="margin-top: auto; padding-top: 1rem; border-top: 1px solid #374151;">
                     <button id="logout-btn" class="nav-item w-full" style="color: #ef4444; background: none; border: none; cursor: pointer;">
                         <i data-feather="log-out"></i>
@@ -152,20 +151,17 @@ const App = {
                     </button>
                 </div>
             `);
-            }
-            if (document.getElementById('logout-btn')) {
-                document.getElementById('logout-btn').addEventListener('click', () => {
-                    if (window.firebaseAuth) {
-                        window.firebaseAuth.signOut().then(() => {
-                            sessionStorage.removeItem('dugsiga_user');
-                            window.location.reload();
-                        });
-                    } else {
+            document.getElementById('logout-btn').addEventListener('click', () => {
+                if (window.firebaseAuth) {
+                    window.firebaseAuth.signOut().then(() => {
                         sessionStorage.removeItem('dugsiga_user');
                         window.location.reload();
-                    }
-                });
-            }
+                    });
+                } else {
+                    sessionStorage.removeItem('dugsiga_user');
+                    window.location.reload();
+                }
+            });
         }
 
         // Modals
@@ -317,264 +313,140 @@ const App = {
                 if (window.innerWidth <= 768) toggleSidebar(false);
             });
         });
-    });
-
-// --- NEW EVENT LISTENERS ---
-
-// Exam Marks Modal
-const closeExamModal = () => this.toggleModal('exam-marks-modal', false);
-document.getElementById('exam-marks-modal')?.addEventListener('click', (e) => {
-    if (e.target === document.getElementById('exam-marks-modal')) closeExamModal();
-});
-document.getElementById('close-exam-modal')?.addEventListener('click', closeExamModal);
-document.getElementById('cancel-exam-modal')?.addEventListener('click', closeExamModal);
-
-document.getElementById('exam-marks-form')?.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const formData = new FormData(e.target);
-    const studentId = formData.get('studentId');
-    const term = formData.get('term');
-
-    // Gather marks
-    const subjects = ['Islamic', 'Arabic', 'Somali', 'Math', 'Science', 'Social', 'English', 'Geography', 'History', 'Physics', 'Biology'];
-    const scores = [];
-
-    subjects.forEach(sub => {
-        const val = formData.get(`subject_${sub}`);
-        if (val !== '') {
-            scores.push({
-                studentId,
-                subject: sub,
-                term,
-                mark: parseFloat(val) || 0
-            });
-        }
-    });
-
-    if (scores.length > 0) {
-        Store.saveExamScores(scores);
-        this.toggleModal('exam-marks-modal', false);
-        this.showToast('Marks saved successfully!');
-        // Refresh currently open student list or marks view logic
-        // If we are in student list view, maybe just toast is enough, or refresh
-    }
-});
-
-// User Management Listeners
-const closeUserModal = () => this.toggleModal('add-user-modal', false);
-document.getElementById('add-user-modal')?.addEventListener('click', (e) => {
-    if (e.target === document.getElementById('add-user-modal')) closeUserModal();
-});
-document.getElementById('close-user-modal')?.addEventListener('click', closeUserModal);
-document.getElementById('cancel-user-modal')?.addEventListener('click', closeUserModal);
-
-document.getElementById('user-form')?.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const formData = new FormData(e.target);
-    const isEdit = formData.get('isEdit') === 'true';
-
-    const permissions = {
-        dashboard: formData.get('perm_dashboard') === 'true',
-        attendance: formData.get('perm_attendance') === 'true',
-        teacher_attendance: formData.get('perm_teacher_attendance') === 'true',
-        students: formData.get('perm_students') === 'true',
-        fees: formData.get('perm_fees') === 'true',
-        exams: formData.get('perm_exams') === 'true',
-        reports: formData.get('perm_reports') === 'true',
-        users: formData.get('perm_users') === 'true',
-        free_students: formData.get('perm_free_students') === 'true',
-        private_msg: formData.get('perm_private_msg') === 'true',
-        data_mgmt: formData.get('perm_data_mgmt') === 'true',
-        messaging: formData.get('perm_messaging') === 'true',
-    };
-
-    const userData = {
-        name: formData.get('name'),
-        email: formData.get('email'),
-        password: formData.get('password'),
-        role: formData.get('role'),
-        permissions: permissions
-    };
-
-    if (isEdit) {
-        if (Store.updateUser(userData.email, userData)) {
-            this.showToast('User updated');
-        } else {
-            this.showToast('Error updating user');
-        }
-    } else {
-        if (Store.addNewUser(userData)) {
-            this.showToast('User added');
-        } else {
-            alert('User email already exists');
-            return;
-        }
-    }
-    this.toggleModal('add-user-modal', false);
-    this.refreshCurrentView();
-});
-
     },
 
-toggleModal(modalId, show) {
-    const modal = document.getElementById(modalId);
-    if (show) modal.classList.remove('hidden');
-    else modal.classList.add('hidden');
-},
+    toggleModal(modalId, show) {
+        const modal = document.getElementById(modalId);
+        if (show) modal.classList.remove('hidden');
+        else modal.classList.add('hidden');
+    },
 
-openAddStudentModal() {
-    const grade = this.state.currentStudentGrade;
-    const section = this.state.currentStudentSection;
+    openAddStudentModal() {
+        const grade = this.state.currentStudentGrade;
+        const section = this.state.currentStudentSection;
 
-    if (grade) {
-        const gradeSelect = document.querySelector('#add-student-form select[name="grade"]');
-        if (gradeSelect) gradeSelect.value = grade;
-    }
-
-    if (section) {
-        const sectionSelect = document.getElementById('add-section');
-        if (sectionSelect) sectionSelect.value = section;
-    }
-
-    this.toggleModal('modal-container', true);
-},
-
-openEditStudentModal(studentId) {
-    const student = Store.getStudent(studentId);
-    if (!student) return;
-    document.getElementById('edit-id').value = student.id;
-    document.getElementById('edit-fullName').value = student.fullName;
-    if (document.getElementById('edit-gender')) document.getElementById('edit-gender').value = student.gender || 'Male';
-    document.getElementById('edit-grade').value = student.grade;
-    document.getElementById('edit-section').value = student.section || 'A';
-    document.getElementById('edit-parentName').value = student.parentName;
-    document.getElementById('edit-parentPhone').value = student.parentPhone;
-    this.toggleModal('edit-student-modal', true);
-},
-
-openAttendanceModal(studentId, studentName) {
-    document.getElementById('att-student-id').value = studentId;
-    document.getElementById('att-modal-title').textContent = `Update Attendance: ${studentName}`;
-    const today = new Date().toISOString().split('T')[0];
-    document.getElementById('att-date').value = today;
-    this.updateModalStatusSelection(studentId, today);
-    this.toggleModal('att-modal-container', true);
-},
-
-updateModalStatusSelection(studentId, date) {
-    const attendance = Store.getAttendance();
-    const record = attendance.find(a => a.studentId === studentId && a.date === date);
-    const status = record ? record.status : 'Present';
-    document.querySelectorAll('#update-att-form input[name="status"]').forEach(r => r.checked = false);
-    const radio = document.querySelector(`#update-att-form input[name="status"][value="${status}"]`);
-    if (radio) radio.checked = true;
-},
-
-showToast(message) {
-    const toast = document.getElementById('toast');
-    document.getElementById('toast-message').textContent = message;
-    toast.classList.remove('translate-y-20', 'opacity-0');
-    setTimeout(() => toast.classList.add('translate-y-20', 'opacity-0'), 3000);
-},
-
-openAddTeacherModal() {
-    this.toggleModal('add-teacher-modal', true);
-},
-
-exportToExcel(data, fileName) {
-    const ws = XLSX.utils.json_to_sheet(data);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Sheet1");
-    XLSX.writeFile(wb, `${fileName}.xlsx`);
-},
-
-showLogin() {
-    document.getElementById('login-view').classList.remove('hidden');
-    document.getElementById('app-layout').classList.add('hidden');
-},
-
-showLayout() {
-    document.getElementById('login-view').classList.add('hidden');
-    document.getElementById('app-layout').classList.remove('hidden');
-
-    // RBAC: Dynamic Navigation Visibility
-    const userJson = sessionStorage.getItem('dugsiga_user');
-    if (!userJson) return; // Should allow login
-
-    const user = JSON.parse(userJson);
-    const role = user.role;
-    const perms = user.permissions || {};
-    const navItems = document.querySelectorAll('.nav-item');
-
-    navItems.forEach(item => {
-        const view = item.getAttribute('data-view');
-
-        // Logout always shows
-        if (!view) return;
-
-        // Mapping Views to Permissions
-        let requiredPerm = view;
-        if (view === 'teacher-attendance') requiredPerm = 'teacher_attendance';
-        if (view === 'free-fee-students') requiredPerm = 'free_students';
-        if (view === 'parent-messages') requiredPerm = 'private_msg';
-        if (view === 'data-management') requiredPerm = 'data_mgmt';
-
-        // Owner sees all
-        if (role === 'owner') {
-            item.style.display = 'flex';
-            return;
+        if (grade) {
+            const gradeSelect = document.querySelector('#add-student-form select[name="grade"]');
+            if (gradeSelect) gradeSelect.value = grade;
         }
 
-        // Teacher specific override (if legacy role used without perms)
-        if (role === 'teacher') {
-            if (view === 'attendance' || view === 'teacher-attendance') {
-                item.style.display = 'flex';
-            } else {
-                item.style.display = 'none';
+        if (section) {
+            const sectionSelect = document.getElementById('add-section');
+            if (sectionSelect) sectionSelect.value = section;
+        }
+
+        this.toggleModal('modal-container', true);
+    },
+
+    openEditStudentModal(studentId) {
+        const student = Store.getStudent(studentId);
+        if (!student) return;
+        document.getElementById('edit-id').value = student.id;
+        document.getElementById('edit-fullName').value = student.fullName;
+        if (document.getElementById('edit-gender')) document.getElementById('edit-gender').value = student.gender || 'Male';
+        document.getElementById('edit-grade').value = student.grade;
+        document.getElementById('edit-section').value = student.section || 'A';
+        document.getElementById('edit-parentName').value = student.parentName;
+        document.getElementById('edit-parentPhone').value = student.parentPhone;
+        this.toggleModal('edit-student-modal', true);
+    },
+
+    openAttendanceModal(studentId, studentName) {
+        document.getElementById('att-student-id').value = studentId;
+        document.getElementById('att-modal-title').textContent = `Update Attendance: ${studentName}`;
+        const today = new Date().toISOString().split('T')[0];
+        document.getElementById('att-date').value = today;
+        this.updateModalStatusSelection(studentId, today);
+        this.toggleModal('att-modal-container', true);
+    },
+
+    updateModalStatusSelection(studentId, date) {
+        const attendance = Store.getAttendance();
+        const record = attendance.find(a => a.studentId === studentId && a.date === date);
+        const status = record ? record.status : 'Present';
+        document.querySelectorAll('#update-att-form input[name="status"]').forEach(r => r.checked = false);
+        const radio = document.querySelector(`#update-att-form input[name="status"][value="${status}"]`);
+        if (radio) radio.checked = true;
+    },
+
+    showToast(message) {
+        const toast = document.getElementById('toast');
+        document.getElementById('toast-message').textContent = message;
+        toast.classList.remove('translate-y-20', 'opacity-0');
+        setTimeout(() => toast.classList.add('translate-y-20', 'opacity-0'), 3000);
+    },
+
+    openAddTeacherModal() {
+        this.toggleModal('add-teacher-modal', true);
+    },
+
+    exportToExcel(data, fileName) {
+        const ws = XLSX.utils.json_to_sheet(data);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Sheet1");
+        XLSX.writeFile(wb, `${fileName}.xlsx`);
+    },
+
+    showLogin() {
+        document.getElementById('login-view').classList.remove('hidden');
+        document.getElementById('app-layout').classList.add('hidden');
+    },
+
+    showLayout() {
+        document.getElementById('login-view').classList.add('hidden');
+        document.getElementById('app-layout').classList.remove('hidden');
+
+        // RBAC: Dynamic Navigation Visibility
+        const role = this.state.currentUserRole;
+        const navItems = document.querySelectorAll('.nav-item');
+
+        navItems.forEach(item => {
+            const view = item.getAttribute('data-view');
+
+            if (role === 'owner') {
+                item.style.display = 'flex'; // Owner sees EVERYTHING
+            } else if (role === 'principal') {
+                // Principal sees everything but Users & Settings
+                item.style.display = (view !== 'users') ? 'flex' : 'none';
+            } else if (role === 'teacher') {
+                item.style.display = (view === 'attendance') ? 'flex' : 'none';
+            } else if (role === 'fees') {
+                item.style.display = (view === 'fees') ? 'flex' : 'none';
             }
-            return;
+        });
+
+        // Initialize Header Info
+        const settings = Store.getSettings();
+        const principalDisplay = document.getElementById('principal-name-display');
+        if (principalDisplay && settings.principalName) {
+            principalDisplay.textContent = settings.principalName;
         }
 
-        // Standard Permission Check
-        if (perms[requiredPerm]) {
-            item.style.display = 'flex';
-        } else {
-            item.style.display = 'none';
+        this.renderYearSelector();
+        this.navigateTo(this.state.currentView);
+    },
+
+    logout() {
+        sessionStorage.removeItem('dugsiga_user');
+        window.location.reload();
+    },
+
+    renderYearSelector() {
+        let sidebar = document.querySelector('.logo-area');
+        if (!sidebar) return;
+
+        // Check if already exists
+        if (document.getElementById('academic-year-container')) {
+            document.getElementById('academic-year-container').remove();
         }
-    });
 
-    // Initialize Header Info
-    const settings = Store.getSettings();
-    const principalDisplay = document.getElementById('principal-name-display');
-    if (principalDisplay && settings.principalName) {
-        principalDisplay.textContent = settings.principalName;
-    }
+        const yearContainer = document.createElement('div');
+        yearContainer.id = 'academic-year-container';
+        yearContainer.style = 'padding: 1rem; border-top: 1px solid #f3f4f6; margin-top: auto;';
 
-    this.renderYearSelector();
-    this.navigateTo(this.state.currentView);
-},
+        const isAdmin = this.state.currentUserRole === 'owner' || this.state.currentUserRole === 'admin';
 
-logout() {
-    sessionStorage.removeItem('dugsiga_user');
-    window.location.reload();
-},
-
-renderYearSelector() {
-    let sidebar = document.querySelector('.logo-area');
-    if (!sidebar) return;
-
-    // Check if already exists
-    if (document.getElementById('academic-year-container')) {
-        document.getElementById('academic-year-container').remove();
-    }
-
-    const yearContainer = document.createElement('div');
-    yearContainer.id = 'academic-year-container';
-    yearContainer.style = 'padding: 1rem; border-top: 1px solid #f3f4f6; margin-top: auto;';
-
-    const isAdmin = this.state.currentUserRole === 'owner' || this.state.currentUserRole === 'admin';
-
-    yearContainer.innerHTML = `
+        yearContainer.innerHTML = `
             <label style="display:flex; justify-content:space-between; align-items:center; font-size:0.7rem; font-weight:700; color:#9ca3af; text-transform:uppercase; margin-bottom:8px;">
                 Academic Year
                 ${isAdmin ? `<i data-feather="plus-circle" onclick="App.promptAddYear()" style="width:14px; cursor:pointer;" title="Add Year"></i>` : ''}
@@ -583,371 +455,198 @@ renderYearSelector() {
                 ${Store.state.academicYears.map(y => `<option value="${y}" ${Store.state.currentYear === y ? 'selected' : ''}>${y}</option>`).join('')}
             </select>
         `;
-    document.querySelector('.sidebar').appendChild(yearContainer);
-    feather.replace();
-},
+        document.querySelector('.sidebar').appendChild(yearContainer);
+        feather.replace();
+    },
 
-promptAddYear() {
-    const year = prompt("Enter new academic year (e.g., 2027-2028):");
-    if (year && /^[0-9]{4}-[0-9]{4}$/.test(year)) {
-        if (!Store.state.academicYears.includes(year)) {
-            Store.state.academicYears.push(year);
-            Store.state.currentYear = year;
-            Store.saveToStorage();
-            this.showToast(`Year ${year} added and selected`);
-            this.renderYearSelector();
-            this.refreshCurrentView();
-        } else {
-            alert("Year already exists");
-        }
-    } else if (year) {
-        alert("Invalid format. Use YYYY-YYYY");
-    }
-},
-
-setAcademicYear(year) {
-    Store.state.currentYear = year;
-    Store.saveToStorage();
-    this.state.currentView = 'dashboard'; // Force fresh start view
-    this.showToast(`Switched to academic year ${year}`);
-    this.refreshCurrentView();
-},
-
-refreshCurrentView() {
-    const role = this.state.currentUserRole;
-    const view = this.state.currentView;
-
-    // RBAC Check for View Access (Anti-Tamper)
-    if (role === 'teacher' && view !== 'attendance') {
-        this.state.currentView = 'attendance';
-    } else if (role === 'fees' && view !== 'fees') {
-        this.state.currentView = 'fees';
-    } else if (role === 'admin' && view === 'users') {
-        this.state.currentView = 'dashboard';
-    }
-
-    if (this.state.currentView === 'student-profile') {
-        this.showStudentProfile(this.state.currentStudentId);
-        return;
-    }
-
-    const area = document.getElementById('main-content-area');
-    const activeView = this.state.currentView;
-
-    if (activeView === 'parent-messages') {
-        this.renderParentMessages(area);
-    } else if (activeView === 'free-fee-students') {
-        this.renderFreeStudents(area);
-    } else if (activeView === 'data-management') {
-        this.renderDataManagement(area);
-    } else if (activeView === 'users' && role === 'owner') {
-        this.renderUserManagement(area);
-    } else if (activeView === 'teachers') {
-        this.renderTeachers(area);
-    } else if (this[`render${activeView.charAt(0).toUpperCase() + activeView.slice(1)}`]) {
-        this[`render${activeView.charAt(0).toUpperCase() + activeView.slice(1)}`](area);
-    }
-    feather.replace();
-},
-
-navigateTo(viewName) {
-    // Permission Check
-    if (this.state.currentUserRole !== 'owner') {
-        const userJson = sessionStorage.getItem('dugsiga_user');
-        if (userJson) {
-            const user = JSON.parse(userJson);
-            if (viewName === 'users' && (!user.permissions || !user.permissions.users)) {
-                this.showToast('Access Denied');
-                return;
+    promptAddYear() {
+        const year = prompt("Enter new academic year (e.g., 2027-2028):");
+        if (year && /^[0-9]{4}-[0-9]{4}$/.test(year)) {
+            if (!Store.state.academicYears.includes(year)) {
+                Store.state.academicYears.push(year);
+                Store.state.currentYear = year;
+                Store.saveToStorage();
+                this.showToast(`Year ${year} added and selected`);
+                this.renderYearSelector();
+                this.refreshCurrentView();
+            } else {
+                alert("Year already exists");
             }
-            // Add other checks if strictly needed, but Sidebar hiding is primary
+        } else if (year) {
+            alert("Invalid format. Use YYYY-YYYY");
         }
-    }
+    },
 
-    this.state.currentView = viewName;
+    setAcademicYear(year) {
+        Store.state.currentYear = year;
+        Store.saveToStorage();
+        this.state.currentView = 'dashboard'; // Force fresh start view
+        this.showToast(`Switched to academic year ${year}`);
+        this.refreshCurrentView();
+    },
 
-    // Hide all view sections
-    document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
+    refreshCurrentView() {
+        const role = this.state.currentUserRole;
+        const view = this.state.currentView;
 
-    // Show selected (Dynamically render)
-    const container = document.getElementById('main-content-area');
-    container.innerHTML = '';
+        // RBAC Check for View Access (Anti-Tamper)
+        if (role === 'teacher' && view !== 'attendance') {
+            this.state.currentView = 'attendance';
+        } else if (role === 'fees' && view !== 'fees') {
+            this.state.currentView = 'fees';
+        } else if (role === 'admin' && view === 'users') {
+            this.state.currentView = 'dashboard';
+        }
 
-    // Update Title
-    const titles = {
-        'dashboard': 'Dashboard',
-        'attendance': 'Attendance',
-        'teacher-attendance': 'Teacher Attendance',
-        'students': 'Students',
-        'teachers': 'Teachers',
-        'fees': 'Fees',
-        'exams': 'Exams',
-        'reports': 'Reports',
-        'users': 'Users & Settings',
-        'free-fee-students': 'Free Fee Students',
-        'data-management': 'Data Management',
-        'messaging': 'Messaging',
-        'parent-messages': 'Private Parent Messages'
-    };
-    document.getElementById('page-title').textContent = titles[viewName] || 'Dashboard';
+        if (this.state.currentView === 'student-profile') {
+            this.showStudentProfile(this.state.currentStudentId);
+            return;
+        }
 
-    // Sidebar active state
-    document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
-    const activeLink = document.querySelector(`.nav-item[data-view="${viewName}"]`);
-    if (activeLink) activeLink.classList.add('active');
+        const area = document.getElementById('main-content-area');
+        const activeView = this.state.currentView;
 
-    switch (viewName) {
-        case 'dashboard': this.renderDashboard(container); break;
-        case 'attendance': this.renderAttendance(container); break;
-        case 'teacher-attendance': this.renderTeacherAttendance(container); break;
-        case 'students': this.renderStudents(container); break;
-        case 'teachers': this.renderTeachers(container); break;
-        case 'salaries': this.renderSalaries(container); break;
-        case 'classes': this.renderClasses(container); break;
-        case 'fees': this.renderFees(container); break;
-        case 'exams': this.renderExams(container); break;
-        case 'reports': this.renderReports(container); break;
-        case 'users': this.renderUserManagement(container); break;
-        case 'free-fee-students': this.renderFreeStudents(container); break;
-        case 'data-management': this.renderDataManagement(container); break;
-        case 'messaging': this.renderMessaging(container); break;
-        case 'parent-messages': this.renderParentMessages(container); break;
-        default: this.renderDashboard(container);
-    }
-},
+        if (activeView === 'parent-messages') {
+            this.renderParentMessages(area);
+        } else if (activeView === 'free-fee-students') {
+            this.renderFreeStudents(area);
+        } else if (activeView === 'data-management') {
+            this.renderDataManagement(area);
+        } else if (activeView === 'users' && role === 'owner') {
+            this.renderUserManagement(area);
+        } else if (activeView === 'teachers') {
+            this.renderTeachers(area);
+        } else if (this[`render${activeView.charAt(0).toUpperCase() + activeView.slice(1)}`]) {
+            this[`render${activeView.charAt(0).toUpperCase() + activeView.slice(1)}`](area);
+        }
+        feather.replace();
+    },
 
-renderDashboard(container) {
-    const students = Store.getStudents().filter(s => s.status === 'Active');
-    const teachers = Store.getTeachers();
-    const attendance = Store.getAttendance().filter(a => a.date === new Date().toISOString().split('T')[0]);
+    navigateTo(viewName) {
+        this.state.currentView = viewName;
+        // Navigation resets
+        if (viewName !== 'students') {
+            this.state.currentStudentGrade = null;
+            this.state.currentStudentSection = null;
+        }
+        if (viewName !== 'attendance') {
+            this.state.currentAttendanceGrade = null;
+            this.state.currentAttendanceSection = null;
+            this.state.currentAttendanceMonth = null;
+        }
+        if (viewName !== 'fees') {
+            this.state.currentFeeGrade = null;
+            this.state.currentFeeSection = null;
+            this.state.currentFeeMonth = null;
+        }
+        if (viewName !== 'parent-messages') {
+            this.state.currentMessagingGrade = null;
+            this.state.currentMessagingSection = null;
+        }
+        if (viewName !== 'exams') {
+            this.state.currentExamsGrade = null;
+            this.state.currentExamsSection = null;
+            this.state.currentExamsSubject = null;
+        }
 
-    // Request: 120 Students, 5 Teachers
-    const graduated = students.filter(s => s.grade === 'Form 4').length;
+        document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+        const activeLink = document.querySelector(`.nav-item[data-view="${viewName}"]`);
+        if (activeLink) activeLink.classList.add('active');
 
-    // Request: 5 teachers * $250 = $1250
-    const teacherCount = teachers.length > 0 ? teachers.length : 5; // Fallback to 5 if empty
-    const salaryTotal = teacherCount * 250;
+        document.getElementById('page-title').textContent = {
+            'dashboard': 'Dashboard',
+            'students': 'Students Directory',
+            'attendance': 'Attendance',
+            'fees': 'Fees Management',
+            'free-fee-students': 'Free Fee Students',
+            'reports': 'Reports',
+            'messaging': 'Messaging',
+            'parent-messages': 'Private Parent Messages',
+            'exams': 'Examination Management'
+        }[viewName] || 'Dashboard';
 
-    // Request: 96 Present, 15 Absent, 9 Late (If dynamic matches, great, else logic)
+        this.refreshCurrentView();
+    },
 
-    // Dashboard Header with Edit Mode Toggle
-    const editMode = this.state.dashboardEditMode || false;
-    const cards = Store.getDashboardCards ? Store.getDashboardCards() : []; // You need to implement getDashboardCards in Store if not present, or fallback to default
+    renderDashboard(container) {
+        const students = Store.getStudents();
+        const teachers = Store.getTeachers();
+        const attendance = Store.getAttendance();
+        const fees = Store.getFees();
 
-    // Fallback default cards if Store doesn't have custom ones yet
-    // Actually, let's keep the hardcoded ones as "Standard" and just allow adding "Custom" ones below, or implement a full system.
-    // User asked to "Add new custom cards".
+        // 1. Basic Counts
+        const totalStudents = students.length;
+        const maleStudents = students.filter(s => s.gender === 'Male').length;
+        const femaleStudents = students.filter(s => s.gender === 'Female').length;
+        const totalTeachers = teachers.length;
 
-    // We will use real data:
-    const present = attendance.filter(a => a.status === 'Present').length;
-    const absent = attendance.filter(a => a.status === 'Absent').length;
-    const late = attendance.filter(a => a.status === 'Late').length;
+        // 2. Academic & Financial
+        const graduated = students.filter(s => s.status === 'Graduated').length;
 
-    // Financials: Expected = Students * 20
-    const payingStudents = students.filter(s => !s.isFree).length;
-    const expected = payingStudents * 20;
+        const currentMonth = new Date().toLocaleString('default', { month: 'long' });
+        const monthlyFees = fees.filter(f => f.month === currentMonth);
+        const collected = monthlyFees.filter(f => f.status === 'PAID').reduce((sum, f) => sum + f.amountPaid, 0);
 
-    // Collected
-    const currentYear = Store.state.currentYear;
-    const fees = Store.getFees().filter(f => f.year === currentYear);
-    const collected = fees.reduce((sum, f) => sum + (f.amountPaid || 0), 0);
+        const currentYearPrefix = Store.state.currentYear.split('-')[0];
+        const monthlyAttendance = attendance.filter(a => a.date.startsWith(new Date().toISOString().slice(0, 7))).length;
+        const totalAttendance = attendance.length;
 
-    const pending = expected - collected; // Or calculate from Unpaid fees
+        // 3. Salaries & Daily Stats
+        const totalSalaries = teachers.reduce((sum, t) => sum + (t.salary || 0), 0);
+        const paidThisMonth = monthlyFees.filter(f => f.status === 'PAID').length; // Count of paid students
 
+        const today = new Date().toISOString().split('T')[0];
+        const todayAtt = attendance.filter(a => a.date === today);
+        const presentToday = todayAtt.filter(a => a.status === 'Present').length;
+        const absentToday = todayAtt.filter(a => a.status === 'Absent').length;
 
-    // Dashboard Cards Logic
-    // const editMode and cards already defined above
+        container.innerHTML = `
+            <div class="animate-fade-in">
+                <h2 style="font-size:1.5rem; font-weight:bold; color:var(--color-primary-text); margin-bottom:1.5rem;">Dashboard</h2>
+                
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.5rem;">
+                    <!-- Row 1 -->
+                    ${this.createStatCard('Total Students', totalStudents, 'users', '#3b82f6')}
+                    ${this.createStatCard('Male Students', maleStudents, 'arrow-up', '#3b82f6')}
+                    ${this.createStatCard('Female Students', femaleStudents, 'user', '#ec4899')} <!-- Assuming 'user' as female icon alternative if needed -->
+                    ${this.createStatCard('Total Teachers', totalTeachers, 'briefcase', '#10b981')}
 
+                    <!-- Row 2 -->
+                    ${this.createStatCard('Graduated Students', graduated, 'award', '#f59e0b')}
+                    ${this.createStatCard('Total Collected This Month', `$${collected.toFixed(2)}`, 'dollar-sign', '#10b981')}
+                    ${this.createStatCard('Total Attendance This Month', monthlyAttendance, 'calendar', '#3b82f6')}
+                    ${this.createStatCard('All Total Attendance', totalAttendance, 'check-square', '#ec4899')}
 
-    container.innerHTML = `
-        <div class="flex flex-col gap-6 animate-fade-in">
-                <!-- Header -->
-                <div class="flex justify-between items-center">
-                    <div>
-                        <h2 class="text-2xl font-bold" style="color: var(--color-primary-text);">Dashboard</h2>
-                        <p class="text-secondary-text">Welcome back, ${App.currentUser ? App.currentUser.name : 'Administrator'}</p>
-                    </div>
-                    <div class="flex gap-2">
-                         <button class="btn btn-outline" onclick="App.toggleDashboardEditMode()">
-                            <i data-feather="${editMode ? 'check' : 'edit-2'}"></i> ${editMode ? 'Done' : 'Customize'}
-                        </button>
-                         ${editMode ? `
-                        <button class="btn btn-primary" onclick="App.openAddDashboardCardModal()">
-                            <i data-feather="plus"></i> Add Card
-                        </button>
-                        ` : ''}
-                    </div>
+                    <!-- Row 3 -->
+                    ${this.createStatCard('Total Teachers & Staff Salaries', `$${totalSalaries.toFixed(2)}`, 'dollar-sign', '#ef4444')}
+                    ${this.createStatCard('Total Paid This Month', paidThisMonth, 'check-circle', '#10b981')}
+                    ${this.createStatCard('Present Today', presentToday, 'check', '#10b981')}
+                    ${this.createStatCard('Absent Today', absentToday, 'x', '#ef4444')}
                 </div>
 
-                <!-- Stats Grid -->
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                    <!-- Standard Cards -->
-                    <div class="stats-card">
-                        <div class="flex justify-between items-start">
-                            <div>
-                                <p class="text-secondary-text text-sm font-medium">Total Students</p>
-                                <h3 class="text-3xl font-bold mt-2" style="color: var(--color-primary-text);">${students.length}</h3>
-                            </div>
-                            <div class="p-3 rounded-full" style="background: #eff6ff;">
-                                <i data-feather="users" style="color: #3b82f6;"></i>
-                            </div>
-                        </div>
-                        <div class="mt-4 flex items-center text-sm text-green-600">
-                            <i data-feather="trending-up" class="w-4 h-4 mr-1"></i>
-                            <span>Active</span>
+                <div class="row mt-4">
+                    <div class="col-md-8">
+                        <div class="card glass-card">
+                            <h3 style="font-size:1.1rem; font-weight:600; margin-bottom:1rem;">Attendance Trend (Last 7 Days)</h3>
+                            <canvas id="attendanceChart"></canvas>
                         </div>
                     </div>
-
-                    <div class="stats-card">
-                        <div class="flex justify-between items-start">
-                            <div>
-                                <p class="text-secondary-text text-sm font-medium">Total Teachers</p>
-                                <h3 class="text-3xl font-bold mt-2" style="color: var(--color-primary-text);">${teacherCount}</h3>
-                            </div>
-                            <div class="p-3 rounded-full" style="background: #f0fdf4;">
-                                <i data-feather="briefcase" style="color: #22c55e;"></i>
-                            </div>
-                        </div>
-                        <div class="mt-4 flex items-center text-sm text-secondary-text">
-                            <span>${teacherCount} Active Staff</span>
+                    <div class="col-md-4">
+                        <div class="card glass-card">
+                            <h3 style="font-size:1.1rem; font-weight:600; margin-bottom:1rem;">Fee Collection</h3>
+                            <canvas id="revenueChart"></canvas>
                         </div>
                     </div>
-                    
-                     <div class="stats-card">
-                        <div class="flex justify-between items-start">
-                            <div>
-                                <p class="text-secondary-text text-sm font-medium">Monthly Revenue</p>
-                                <h3 class="text-3xl font-bold mt-2" style="color: var(--color-primary-text);">$${expected.toLocaleString()}</h3>
-                                <p class="text-xs text-gray-400 mt-1">Expected: $${expected.toLocaleString()} | Collected: $${collected.toLocaleString()}</p>
-                            </div>
-                            <div class="p-3 rounded-full" style="background: #fff7ed;">
-                                <i data-feather="dollar-sign" style="color: #f97316;"></i>
-                            </div>
-                        </div>
-                         <div class="mt-4 w-full bg-gray-200 rounded-full h-1.5">
-                            <div class="bg-orange-500 h-1.5 rounded-full" style="width: ${expected > 0 ? (collected / expected) * 100 : 0}%"></div>
-                        </div>
-                    </div>
-
-                    <div class="stats-card">
-                        <div class="flex justify-between items-start">
-                            <div>
-                                <p class="text-secondary-text text-sm font-medium">Attendance Today</p>
-                                <h3 class="text-3xl font-bold mt-2" style="color: var(--color-primary-text);">${present}/${present + absent + late}</h3>
-                            </div>
-                            <div class="p-3 rounded-full" style="background: #f5f3ff;">
-                                <i data-feather="user-check" style="color: #8b5cf6;"></i>
-                            </div>
-                        </div>
-                        <div class="mt-4 flex gap-2 text-xs">
-                           <span class="text-green-600 font-bold">${present} Pres</span>
-                           <span class="text-red-500 font-bold">${absent} Abs</span>
-                           <span class="text-yellow-600 font-bold">${late} Late</span>
-                        </div>
-                    </div>
-
-                    <!-- Custom Cards -->
-                    ${cards.map(card => `
-                    <div class="stats-card relative group">
-                        ${editMode ? `
-                        <button class="absolute top-2 right-2 p-1 text-red-500 hover:bg-red-50 rounded opacity-0 group-hover:opacity-100 transition-opacity" onclick="App.deleteDashboardCard('${card.id}')">
-                            <i data-feather="trash-2" style="width:16px; height:16px;"></i>
-                        </button>
-                        ` : ''}
-                        <div class="flex justify-between items-start">
-                            <div>
-                                <p class="text-secondary-text text-sm font-medium">${card.title}</p>
-                                <h3 class="text-3xl font-bold mt-2" style="color: var(--color-primary-text);">${card.value}</h3>
-                            </div>
-                             <div class="p-3 rounded-full" style="background: ${card.color}20;">
-                                <i data-feather="${card.icon || 'star'}" style="color: ${card.color};"></i>
-                            </div>
-                        </div>
-                        <div class="mt-4 text-sm text-gray-500">
-                            ${card.subtitle || 'Custom Metric'}
-                        </div>
-                    </div>
-                    `).join('')}
-
-                </div>
-        </div>
-        `;
-
-    feather.replace();
-},
-
-toggleDashboardEditMode() {
-    this.state.dashboardEditMode = !this.state.dashboardEditMode;
-    this.refreshCurrentView();
-},
-
-openAddDashboardCardModal() {
-    const existing = document.getElementById('card-modal');
-    if (existing) existing.remove();
-
-    const html = `
-            <div id="card-modal" class="modal-overlay">
-                <div class="modal-content">
-                    <h3 class="font-bold text-lg mb-4">Add Custom Dashboard Card</h3>
-                    <form id="card-form">
-                        <label class="block text-sm font-bold mb-1">Title</label>
-                        <input type="text" name="title" placeholder="e.g. Visitors Today" class="form-input mb-3" required>
-                        
-                        <label class="block text-sm font-bold mb-1">Value</label>
-                        <input type="text" name="value" placeholder="e.g. 15" class="form-input mb-3" required>
-                        
-                        <label class="block text-sm font-bold mb-1">Subtitle</label>
-                        <input type="text" name="subtitle" placeholder="e.g. At Front Desk" class="form-input mb-3">
-                        
-                        <label class="block text-sm font-bold mb-1">Color</label>
-                        <select name="color" class="form-input mb-4">
-                            <option value="#3b82f6">Blue</option>
-                            <option value="#22c55e">Green</option>
-                            <option value="#eab308">Yellow</option>
-                            <option value="#ef4444">Red</option>
-                            <option value="#8b5cf6">Purple</option>
-                            <option value="#ec4899">Pink</option>
-                        </select>
-                        
-                        <label class="block text-sm font-bold mb-1">Icon (Feather Icons)</label>
-                        <input type="text" name="icon" placeholder="e.g. star, users, bell" class="form-input mb-4" value="star">
-
-                        <div class="flex justify-end gap-2">
-                            <button type="button" class="btn btn-ghost" onclick="document.getElementById('card-modal').remove()">Cancel</button>
-                            <button type="submit" class="btn btn-primary">Add Card</button>
-                        </div>
-                    </form>
                 </div>
             </div>
         `;
-    document.body.insertAdjacentHTML('beforeend', html);
 
-    document.getElementById('card-form').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const formData = new FormData(e.target);
-        const card = {
-            title: formData.get('title'),
-            value: formData.get('value'),
-            subtitle: formData.get('subtitle'),
-            color: formData.get('color'),
-            icon: formData.get('icon')
-        };
+        this.renderCharts();
+        feather.replace();
+    },
 
-        Store.addDashboardCard(card);
-        document.getElementById('card-modal').remove();
-        App.refreshCurrentView();
-        App.showToast('Card added successfully');
-    });
-},
-
-deleteDashboardCard(id) {
-    if (confirm('Delete this card?')) {
-        Store.deleteDashboardCard(id);
-        App.refreshCurrentView();
-    }
-},
-createStatCard(title, value, icon, color) {
-    return `
+    createStatCard(title, value, icon, color) {
+        return `
             <div class="stat-card glass-card" style="display: flex; justify-content: space-between; align-items: start; padding: 1.5rem;">
                 <div>
                     <h4 style="font-size: 0.875rem; color: #6b7280; font-weight: 500; margin-bottom: 0.5rem;">${title}</h4>
@@ -958,13 +657,13 @@ createStatCard(title, value, icon, color) {
                 </div>
             </div>
         `;
-},
-// Salary
+    },
+    // Salary
 
 
-renderTeachers(container) {
-    const teachers = Store.getTeachers();
-    container.innerHTML = `
+    renderTeachers(container) {
+        const teachers = Store.getTeachers();
+        container.innerHTML = `
             <div class="flex flex-col gap-6 animate-fade-in">
                 <div class="flex justify-between items-center">
                     <div>
@@ -1031,278 +730,18 @@ renderTeachers(container) {
                 </div>
             </div>
         `;
-    feather.replace();
-},
-
-openAddTeacherModal() {
-    const existing = document.getElementById('teacher-modal');
-    if (existing) existing.remove();
-
-    const html = `
-            <div id="teacher-modal" class="modal-overlay">
-                <div class="modal-content">
-                    <h3 class="font-bold text-lg mb-4">Add/Edit Teacher</h3>
-                    <form id="teacher-form">
-                        <input type="hidden" name="id">
-                        <input type="text" name="name" placeholder="Full Name" class="form-input mb-3" required>
-                        <input type="text" name="phone" placeholder="Phone Number" class="form-input mb-3" required>
-                        <select name="gender" class="form-input mb-3" required>
-                            <option value="">Select Gender</option>
-                            <option value="Male">Male</option>
-                            <option value="Female">Female</option>
-                        </select>
-                        <input type="number" name="salary" placeholder="Salary ($)" class="form-input mb-3" required>
-                        <input type="text" name="subject" placeholder="Main Subject" class="form-input mb-4" required>
-                        
-                        <div class="flex justify-end gap-2">
-                            <button type="button" class="btn btn-ghost" onclick="document.getElementById('teacher-modal').remove()">Cancel</button>
-                            <button type="submit" class="btn btn-primary">Save Teacher</button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        `;
-    document.body.insertAdjacentHTML('beforeend', html);
-
-    document.getElementById('teacher-form').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const fd = new FormData(e.target);
-        const teacher = {
-            id: fd.get('id') || 'KT' + Math.floor(Math.random() * 10000), // Check if ID exists for edit
-            name: fd.get('name'),
-            phone: fd.get('phone'),
-            gender: fd.get('gender'),
-            salary: parseFloat(fd.get('salary')),
-            subject: fd.get('subject')
-        };
-
-        const existingId = fd.get('id');
-        if (existingId) {
-            // Update
-            const index = Store.state.teachers.findIndex(t => t.id === existingId);
-            if (index >= 0) {
-                Store.state.teachers[index] = { ...Store.state.teachers[index], ...teacher };
-                Store.saveToStorage();
-                App.showToast('Teacher updated');
-            }
-        } else {
-            // Add
-            Store.state.teachers.push(teacher);
-            Store.saveToStorage();
-            App.showToast('Teacher added');
-        }
-        document.getElementById('teacher-modal').remove();
-        App.refreshCurrentView();
-    });
-},
-
-openEditTeacherModal(id) {
-    this.openAddTeacherModal();
-    const teacher = Store.getTeachers().find(t => t.id === id);
-    if (!teacher) return;
-
-    setTimeout(() => {
-        const form = document.getElementById('teacher-form');
-        form.id.value = teacher.id;
-        form.name.value = teacher.name;
-        form.phone.value = teacher.phone;
-        form.gender.value = teacher.gender;
-        form.salary.value = teacher.salary;
-        form.subject.value = teacher.subject;
-    }, 50);
-},
-
-container.innerHTML = `
-            <div class="p-8 text-center glass-card">
-                <i data-feather="tool" style="width: 48px; height: 48px; color: var(--color-sidebar-bg); margin-bottom: 1rem;"></i>
-
-    renderSalaries(container) {
-        const teachers = Store.getTeachers();
-        const salaries = Store.getSalaries();
-        // Determine Month
-        const date = new Date();
-        const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-        
-        // If state has filtered month, use it, else current
-        const currentMonth = this.state.salaryMonth || `${ monthNames[date.getMonth()] } ${ date.getFullYear() } `;
-
-        container.innerHTML = `
-    < div class="flex flex-col gap-6 animate-fade-in" >
-                <div class="flex justify-between items-center">
-                    <div>
-                         <h2 class="text-2xl font-bold" style="color: var(--color-primary-text);">Salary Management</h2>
-                         <p class="text-secondary-text">Manage teacher salaries and payments</p>
-                    </div>
-                </div>
-
-                <!--Filter -->
-                <div class="card flex gap-4 items-end">
-                    <div class="form-group flex-1">
-                        <label class="block text-sm font-bold mb-2">Select Month</label>
-                        <select id="salary-month-select" class="form-input">
-                            ${this.generateMonthOptions(currentMonth)}
-                        </select>
-                    </div>
-                    <button class="btn btn-primary" onclick="App.filterSalaries()">Filter</button>
-                </div>
-
-                <div class="card">
-                     <div class="flex justify-between items-center mb-4">
-                        <h3 class="font-bold text-lg">Teachers Salary - ${currentMonth}</h3>
-                        <div class="flex gap-2">
-                             <button class="btn btn-outline" onclick="window.print()"><i data-feather="printer"></i> Print</button>
-                        </div>
-                    </div>
-                     <div class="table-container">
-                        <table class="table">
-                            <thead>
-                                <tr>
-                                    <th>Teacher ID</th>
-                                    <th>Name</th>
-                                    <th>Expected Salary</th>
-                                    <th>Paid This Month</th>
-                                    <th>Balance</th>
-                                    <th>Status</th>
-                                    <th>Action</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                ${teachers.map(t => {
-                                    const salary = t.salary || 0;
-                                    const paidRecords = salaries.filter(s => s.teacherId === t.id && s.month === currentMonth);
-                                    const paid = paidRecords.reduce((acc, curr) => acc + curr.amount, 0);
-                                    const balance = salary - paid;
-                                    let status = 'Unpaid';
-                                    let statusClass = 'status-unpaid';
-                                    
-                                    if (paid >= salary && salary > 0) {
-                                        status = 'Paid';
-                                        statusClass = 'status-paid';
-                                    } else if (paid > 0) {
-                                        status = 'Partial';
-                                        statusClass = 'status-pending'; // Reusing pending style
-                                    }
-
-                                    return `
-                                    <tr>
-                                        <td class="font-medium">${t.id}</td>
-                                        <td>${t.name}</td>
-                                        <td>$${salary.toFixed(2)}</td>
-                                        <td>$${paid.toFixed(2)}</td>
-                                        <td class="${balance > 0 ? 'text-red-500 font-bold' : 'text-green-500'}">$${balance.toFixed(2)}</td>
-                                        <td><span class="status-badge ${statusClass}">${status}</span></td>
-                                        <td>
-                                            ${balance > 0 ? `
-                                            <button class="btn btn-success btn-sm" onclick="App.openPaySalaryModal('${t.id}', ${balance}, '${currentMonth}')">
-                                                <i data-feather="dollar-sign" style="width:14px;"></i> Pay
-                                            </button>
-                                            ` : '<span class="text-green-600 text-sm"><i data-feather="check"></i> Completed</span>'}
-                                        </td>
-                                    </tr>
-                                    `;
-                                }).join('')}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <!--Payment History-- >
-    <div class="card mt-6">
-        <h3 class="font-bold text-lg mb-4">Payment History (${currentMonth})</h3>
-        <div class="table-responsive">
-            <table class="table">
-                <thead>
-                    <tr>
-                        <th>Ref</th>
-                        <th>Date</th>
-                        <th>Teacher</th>
-                        <th>Amount</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    ${salaries.filter(s => s.month === currentMonth).map(s => {
-                        const t = teachers.find(tea => tea.id === s.teacherId);
-                        return `
-                                    <tr>
-                                        <td class="text-xs text-gray-500">${s.id}</td>
-                                        <td>${s.date}</td>
-                                        <td>${t ? t.name : 'Unknown'}</td>
-                                        <td class="font-bold text-green-600">+$${s.amount}</td>
-                                    </tr>
-                                    `;
-                    }).join('')}
-                    ${salaries.filter(s => s.month === currentMonth).length === 0 ? '<tr><td colspan="4" class="text-center text-gray-400 py-4">No payments recorded this month.</td></tr>' : ''}
-                </tbody>
-            </table>
-        </div>
-    </div>
-            </div>
-        `;
         feather.replace();
     },
 
-    generateMonthOptions(selected) {
-        let html = '';
-        const d = new Date();
-        d.setMonth(d.getMonth() - 6);
-        const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-
-        for(let i=0; i<18; i++) {
-            const mStr = `${monthNames[d.getMonth()]} ${d.getFullYear()}`;
-            html += `<option value="${mStr}" ${mStr === selected ? 'selected' : ''}>${mStr}</option>`;
-            d.setMonth(d.getMonth() + 1);
-        }
-        return html;
-    },
-
-    filterSalaries() {
-        const val = document.getElementById('salary-month-select').value;
-        this.state.salaryMonth = val;
-        this.refreshCurrentView();
-    },
-
-    openPaySalaryModal(tId, balance, month) {
-        const t = Store.getTeachers().find(te => te.id === tId);
-        if (!t) return;
-        
-        const existing = document.getElementById('pay-modal');
-        if (existing) existing.remove();
-
-        const html = `
-            <div id="pay-modal" class="modal-overlay">
-                <div class="modal-content">
-                    <h3 class="font-bold text-lg mb-4">Pay Salary - ${t.name}</h3>
-                    <p class="mb-4 text-sm text-gray-600">Month: <b>${month}</b> | Balance: <b class="text-red-500">$${balance}</b></p>
-                    <form id="pay-form">
-                        <label class="block text-sm font-bold mb-2">Amount to Pay</label>
-                        <input type="number" name="amount" value="${balance}" max="${balance}" class="form-input mb-4" required>
-
-                        <div class="flex justify-end gap-2">
-                            <button type="button" class="btn btn-ghost" onclick="document.getElementById('pay-modal').remove()">Cancel</button>
-                            <button type="submit" class="btn btn-success">Confirm Payment</button>
-                        </div>
-                    </form>
-                </div>
+    renderAssignments(container) {
+        container.innerHTML = `
+            <div class="p-8 text-center glass-card">
+                <i data-feather="tool" style="width: 48px; height: 48px; color: var(--color-sidebar-bg); margin-bottom: 1rem;"></i>
+                <h2 class="text-2xl font-bold mb-2">Teacher Assignments</h2>
+                <p class="text-secondary-text">This module is under construction.</p>
             </div>
         `;
-        document.body.insertAdjacentHTML('beforeend', html);
-
-        document.getElementById('pay-form').addEventListener('submit', (e) => {
-            e.preventDefault();
-            const amount = parseFloat(new FormData(e.target).get('amount'));
-            if (amount > 0) {
-                Store.recordSalaryPayment({
-                    teacherId: t.id,
-                    amount: amount,
-                    date: new Date().toISOString().split('T')[0],
-                    month: month,
-                    status: 'Paid'
-                });
-                App.showToast(`Paid $${amount} to ${t.name}`);
-                document.getElementById('pay-modal').remove();
-                App.refreshCurrentView();
-            }
-        });
+        feather.replace();
     },
 
     renderParents(container) {
@@ -1347,54 +786,78 @@ container.innerHTML = `
         feather.replace();
     },
 
-    // --- Teacher Attendance View ---
-    renderTeacherAttendance(container) {
-        const teachers = Store.getTeachers();
-        const today = new Date().toISOString().split('T')[0];
-        const att = Store.getTeacherAttendance().filter(a => a.date === today);
+    renderExams(container) {
+        const exams = Store.getExams();
 
         container.innerHTML = `
             <div class="flex flex-col gap-6 animate-fade-in">
-                 <div class="flex justify-between items-center">
-                    <h2 class="text-2xl font-bold">Teacher Attendance</h2>
-                     <div class="text-sm font-medium text-gray-500">${new Date().toDateString()}</div>
+                <!-- Header -->
+                <div class="flex justify-between items-center">
+                    <div>
+                         <h2 class="text-2xl font-bold" style="color: var(--color-primary-text);">Exam Management</h2>
+                         <p class="text-secondary-text">Creates and organize exams</p>
+                    </div>
+                     <button onclick="App.openCreateExamModal()" class="btn btn-primary" style="background-color: #0056d2;">
+                        <i data-feather="plus"></i> Create New Exam
+                    </button>
                 </div>
 
-                <div class="card">
+                <!-- Table -->
+                <div class="table-container">
+                    <div style="padding: 1rem; border-bottom: 1px solid #e5e7eb;">
+                        <h3 class="font-bold text-lg">All Exams</h3>
+                    </div>
                      <div class="table-responsive">
                         <table class="table">
                             <thead>
                                 <tr>
-                                    <th>Teacher Name</th>
+                                    <th>Exam Name</th>
+                                    <th>Type</th>
+                                    <th>Term</th>
+                                    <th>Weight</th>
+                                    <th>Subjects</th>
+                                    <th>Students</th>
                                     <th>Status</th>
+                                    <th>Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                ${teachers.map(t => {
-                                    const record = att.find(a => a.teacherId === t.id);
-                                    const status = record ? record.status : 'Present'; // Default
-                                    return `
+                                ${exams.map(e => `
                                     <tr>
-                                        <td class="font-medium">${t.name}</td>
+                                        <td class="font-medium">
+                                            <div style="font-weight:600; color:#1f2937;">${e.name}</div>
+                                        </td>
                                         <td>
-                                            <div class="flex gap-4">
-                                                <label class="flex items-center gap-2 cursor-pointer">
-                                                    <input type="radio" name="att_${t.id}" value="Present" ${status === 'Present' ? 'checked' : ''} onchange="Store.recordTeacherAttendance('${t.id}', 'Present', '${today}')">
-                                                    <span class="text-success">Present</span>
-                                                </label>
-                                                <label class="flex items-center gap-2 cursor-pointer">
-                                                    <input type="radio" name="att_${t.id}" value="Absent" ${status === 'Absent' ? 'checked' : ''} onchange="Store.recordTeacherAttendance('${t.id}', 'Absent', '${today}')">
-                                                    <span class="text-danger">Absent</span>
-                                                </label>
-                                                <label class="flex items-center gap-2 cursor-pointer">
-                                                    <input type="radio" name="att_${t.id}" value="Late" ${status === 'Late' ? 'checked' : ''} onchange="Store.recordTeacherAttendance('${t.id}', 'Late', '${today}')">
-                                                    <span class="text-warning">Late</span>
-                                                </label>
+                                            <span class="badge" style="background-color: ${e.type === 'Teacher-based' ? '#dbeafe' : e.type === 'School Import' ? '#d1fae5' : '#f3f4f6'}; color: ${e.type === 'Teacher-based' ? '#1e40af' : e.type === 'School Import' ? '#065f46' : '#374151'}; padding: 4px 12px; border-radius: 99px; font-size: 0.75rem; font-weight: 600;">
+                                                ${e.type}
+                                            </span>
+                                        </td>
+                                        <td>${e.term}</td>
+                                        <td>${e.weight.toFixed(2)}%</td>
+                                        <td>${e.subjects || 3} subjects</td>
+                                        <td>${e.students || 0} students</td>
+                                        <td>${e.status}</td>
+                                        <td>
+                                            <div class="flex gap-2">
+                                                <button class="btn" style="background: #2563eb; color: white; border:none; padding: 6px 12px; border-radius: 6px; font-size: 0.75rem; display: flex; align-items: center; gap: 4px;" onclick="App.openExamMarks('${e.id}')">
+                                                    <i data-feather="edit-3" style="width:14px; height:14px;"></i> Marks
+                                                </button>
+                                                <button class="btn" style="background: #10b981; color: white; border:none; padding: 6px 12px; border-radius: 6px; font-size: 0.75rem; display: flex; align-items: center; gap: 4px;" onclick="App.openExamResults('${e.id}')">
+                                                    <i data-feather="bar-chart-2" style="width:14px; height:14px;"></i> Results
+                                                </button>
+                                                ${e.status === 'Open' ? `
+                                                <button class="btn" style="background: #f59e0b; color: white; border:none; padding: 6px 12px; border-radius: 6px; font-size: 0.75rem; display: flex; align-items: center; gap: 4px;" onclick="App.lockExam('${e.id}')">
+                                                    <i data-feather="lock" style="width:14px; height:14px;"></i> Lock
+                                                </button>
+                                                ` : ''}
+                                                <button class="btn" style="background: #ef4444; color: white; border:none; padding: 6px 12px; border-radius: 6px; font-size: 0.75rem; display: flex; align-items: center; gap: 4px;" onclick="if(confirm('Delete exam?')) { Store.deleteExam('${e.id}'); App.refreshCurrentView(); }">
+                                                    <i data-feather="trash-2" style="width:14px; height:14px;"></i>
+                                                </button>
                                             </div>
                                         </td>
                                     </tr>
-                                    `;
-                                }).join('')}
+                                `).join('')}
+                                ${exams.length === 0 ? '<tr><td colspan="8" class="text-center py-4">No exams found.</td></tr>' : ''}
                             </tbody>
                         </table>
                     </div>
@@ -1404,332 +867,106 @@ container.innerHTML = `
         feather.replace();
     },
 
-    // --- User Management View ---
-    renderUserManagement(container) {
-    const users = Store.getUsers();
+    openCreateExamModal() {
+        // Remove existing modal if any
+        const existing = document.getElementById('create-exam-modal');
+        if (existing) existing.remove();
 
-    container.innerHTML = `
-             <div class="flex flex-col gap-6 animate-fade-in">
-                <div class="flex justify-between items-center">
-                    <h2 class="text-2xl font-bold">User Management</h2>
-                    <button onclick="App.openAddUserModal()" class="btn btn-primary"><i data-feather="plus"></i> Add User</button>
-                </div>
-                
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    ${users.map(u => `
-                        <div class="card">
-                            <div class="flex justify-between items-start mb-4">
-                                <div>
-                                    <h3 class="font-bold text-lg">${u.name}</h3>
-                                    <p class="text-sm text-gray-500">${u.role}</p>
-                                </div>
-                                 <button class="text-red-500 hover:text-red-700" onclick="if(confirm('Delete user?')){ Store.deleteUser('${u.email}'); App.refreshCurrentView(); }">
-                                    <i data-feather="trash-2" style="width:16px;"></i>
-                                </button>
-                            </div>
-                            <div class="mb-4">
-                                <p class="text-sm"><strong>Email:</strong> ${u.email}</p>
-                                <p class="text-sm"><strong>Password:</strong> ${u.password}</p>
+        const modalHtml = `
+            <div class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 animate-fade-in" id="create-exam-modal" style="backdrop-filter: blur(4px);">
+                <div class="bg-white rounded-xl p-8 w-full max-w-md shadow-2xl animate-scale-in">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-xl font-bold text-gray-800">Create New Exam</h2>
+                        <button onclick="document.getElementById('create-exam-modal').remove()" class="text-gray-500 hover:text-gray-700">
+                            <i data-feather="x"></i>
+                        </button>
+                    </div>
+                    <form id="create-exam-form" class="space-y-5">
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Exam Name</label>
+                            <input type="text" name="name" class="form-input w-full rounded-lg border-gray-300" required placeholder="e.g. Midterm 2026">
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-700 mb-1">Type</label>
+                                <select name="type" class="form-input w-full rounded-lg border-gray-300">
+                                    <option>Teacher-based</option>
+                                    <option>School Import</option>
+                                    <option>Final</option>
+                                </select>
                             </div>
                             <div>
-                                <h4 class="text-xs font-bold uppercase text-gray-400 mb-2">Permissions</h4>
-                                <div class="flex flex-wrap gap-2">
-                                    ${Object.entries(u.permissions || {}).filter(([k, v]) => v).map(([k, v]) => `
-                                        <span class="badge badge-neutral text-xs">${k}</span>
-                                    `).join('')}
-                                </div>
-                                <button class="btn btn-outline btn-sm w-full mt-4" onclick="App.openEditUserModal('${u.email}')">Edit Access</button>
+                                <label class="block text-sm font-semibold text-gray-700 mb-1">Term</label>
+                                <select name="term" class="form-input w-full rounded-lg border-gray-300">
+                                    <option>Term 1</option>
+                                    <option>Term 2</option>
+                                    <option>Final</option>
+                                </select>
                             </div>
                         </div>
-                    `).join('')}
-                </div>
-            </div>
-        `;
-    feather.replace();
-},
-
-openAddUserModal() {
-    // Simple prompt for now or full modal. Let's do a full modal HTML injection.
-    // For brevity in this replace, I will call a helper separate or inject here.
-    // Injecting simple modal:
-    const existing = document.getElementById('user-modal');
-    if (existing) existing.remove();
-
-    const html = `
-            <div id="user-modal" class="modal-overlay">
-                <div class="modal-content">
-                    <h3 class="font-bold text-lg mb-4">Add/Edit User</h3>
-                    <form id="user-form">
-                        <input type="email" name="email" placeholder="Email" class="form-input mb-3" required>
-                        <input type="text" name="name" placeholder="Name" class="form-input mb-3" required>
-                        <input type="password" name="password" placeholder="Password" class="form-input mb-3" required>
-                        <select name="role" class="form-input mb-4">
-                            <option value="teacher">Teacher</option>
-                            <option value="admin">Admin</option>
-                            <option value="fees">Fees Officer</option>
-                        </select>
-                        <div class="mb-4">
-                            <label class="block text-sm font-bold mb-2">Access Rights</label>
-                            <div class="grid grid-cols-2 gap-2 text-sm">
-                                ${['dashboard', 'attendance', 'teacher_attendance', 'students', 'teachers', 'fees', 'parents', 'exams', 'reports', 'users', 'free_students', 'private_msg', 'data_mgmt', 'messaging'].map(p => `
-                                    <label class="flex items-center gap-2"><input type="checkbox" name="perm_${p}" value="true"> ${p.replace('_', ' ')}</label>
-                                `).join('')}
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-700 mb-1">Weight (%)</label>
+                                <input type="number" name="weight" class="form-input w-full rounded-lg border-gray-300" value="100" min="0" max="100">
+                            </div>
+                             <div>
+                                <label class="block text-sm font-semibold text-gray-700 mb-1">Status</label>
+                                <select name="status" class="form-input w-full rounded-lg border-gray-300">
+                                    <option>Open</option>
+                                    <option>Locked</option>
+                                </select>
                             </div>
                         </div>
-                        <button type="submit" class="btn btn-primary w-full">Save User</button>
+                         <div class="flex justify-end gap-3 mt-8">
+                            <button type="button" class="btn btn-ghost text-gray-600 hover:bg-gray-100 rounded-lg px-4 py-2" onclick="document.getElementById('create-exam-modal').remove()">Cancel</button>
+                            <button type="submit" class="btn btn-primary bg-blue-600 hover:bg-blue-700 text-white rounded-lg px-6 py-2 shadow-lg">Create Exam</button>
+                        </div>
                     </form>
-                    <button onclick="document.getElementById('user-modal').remove()" class="absolute top-4 right-4"><i data-feather="x"></i></button>
                 </div>
             </div>
         `;
-    document.body.insertAdjacentHTML('beforeend', html);
-    feather.replace();
+        document.body.insertAdjacentHTML('beforeend', modalHtml);
+        feather.replace();
 
-    document.getElementById('user-form').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const fd = new FormData(e.target);
-        const permissions = {};
-        ['dashboard', 'attendance', 'teacher_attendance', 'students', 'teachers', 'fees', 'parents', 'exams', 'reports', 'users', 'free_students', 'private_msg', 'data_mgmt', 'messaging'].forEach(p => {
-            permissions[p] = fd.get(`perm_${p}`) === 'true'; // Checkbox value
+        document.getElementById('create-exam-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const newExam = {
+                id: 'EXAM-' + Date.now(),
+                name: formData.get('name'),
+                type: formData.get('type'),
+                term: formData.get('term'),
+                weight: parseFloat(formData.get('weight')),
+                subjects: 3, // Default as per image 
+                students: 0,
+                status: formData.get('status'),
+                date: new Date().toISOString()
+            };
+            Store.addExam(newExam);
+            document.getElementById('create-exam-modal').remove();
+            App.refreshCurrentView();
+            App.showToast('Exam created successfully');
         });
+    },
 
-        const user = {
-            email: fd.get('email'),
-            name: fd.get('name'),
-            password: fd.get('password'),
-            role: fd.get('role'),
-            permissions
-        };
+    openExamMarks(id) {
+        alert('Marks entry interface coming soon for Exam ' + id);
+    },
 
-        // Check if exists to update or add
-        if (Store.state.users.find(u => u.email === user.email)) {
-            Store.updateUser(user.email, user);
-        } else {
-            Store.addNewUser(user);
-        }
-        document.getElementById('user-modal').remove();
+    openExamResults(id) {
+        alert('Results view coming soon for Exam ' + id);
+    },
+
+    lockExam(id) {
+        Store.updateExam(id, { status: 'Locked' });
         App.refreshCurrentView();
-    });
-},
+        App.showToast('Exam locked successfully');
+    },
 
-openEditUserModal(email) {
-    this.openAddUserModal();
-    const user = Store.getUsers().find(u => u.email === email);
-    if (!user) return;
-
-    setTimeout(() => {
-        const form = document.getElementById('user-form');
-        form.email.value = user.email;
-        form.name.value = user.name;
-        form.password.value = user.password;
-        form.role.value = user.role;
-        // Check boxes
-        Object.entries(user.permissions).forEach(([k, v]) => {
-            if (form[`perm_${k}`]) form[`perm_${k}`].checked = v;
-        });
-    }, 100);
-},
-
-// --- Exams View (New Folder Structure) ---
-renderExams(container) {
-    // If drilling down
-    if (this.state.currentExamsGrade) {
-        if (this.state.currentExamsSection) {
-            this.renderExamStudentsList(container);
-        } else {
-            this.renderExamsSections(container);
-        }
-        return;
-    }
-
-    container.innerHTML = `
-            <div class="flex flex-col gap-6 animate-fade-in">
-                 <h2 class="text-2xl font-bold">Exams - Select Form</h2>
-                 <div class="grid grid-cols-2 md:grid-cols-4 gap-6">
-                    ${['Form 1', 'Form 2', 'Form 3', 'Form 4'].map(form => `
-                        <div class="card cursor-pointer hover:shadow-lg transition-all" onclick="App.openExamsGrade('${form}')">
-                            <div class="flex flex-col items-center justify-center py-8">
-                                <i data-feather="folder" style="width: 48px; height: 48px; color: #3b82f6; fill: #dbeafe;"></i>
-                                <span class="mt-4 font-bold text-lg">${form}</span>
-                            </div>
-                        </div>
-                    `).join('')}
-                 </div>
-            </div>
-        `;
-    feather.replace();
-},
-
-openExamsGrade(grade) {
-    this.state.currentExamsGrade = grade;
-    this.refreshCurrentView();
-},
-
-renderExamsSections(container) {
-    container.innerHTML = `
-            <div class="flex flex-col gap-6 animate-fade-in">
-                 <div class="flex items-center gap-4">
-                    <button onclick="App.state.currentExamsGrade=null; App.refreshCurrentView()" class="btn btn-ghost"><i data-feather="arrow-left"></i> Back</button>
-                    <h2 class="text-2xl font-bold">${this.state.currentExamsGrade} - Select Section</h2>
-                 </div>
-                 <div class="grid grid-cols-2 md:grid-cols-4 gap-6">
-                    ${['A', 'B'].map(sec => `
-                        <div class="card cursor-pointer hover:shadow-lg transition-all" onclick="App.openExamsSection('${sec}')">
-                            <div class="flex flex-col items-center justify-center py-8">
-                                <i data-feather="users" style="width: 48px; height: 48px; color: #10b981; fill: #d1fae5;"></i>
-                                <span class="mt-4 font-bold text-lg">Section ${sec}</span>
-                            </div>
-                        </div>
-                    `).join('')}
-                 </div>
-            </div>
-        `;
-    feather.replace();
-},
-
-openExamsSection(sec) {
-    this.state.currentExamsSection = sec;
-    this.refreshCurrentView();
-},
-
-renderExamStudentsList(container) {
-    const students = Store.getStudents().filter(s =>
-        s.grade === this.state.currentExamsGrade &&
-        s.section === this.state.currentExamsSection
-    );
-
-    container.innerHTML = `
-             <div class="flex flex-col gap-6 animate-fade-in">
-                 <div class="flex items-center gap-4">
-                    <button onclick="App.state.currentExamsSection=null; App.refreshCurrentView()" class="btn btn-ghost"><i data-feather="arrow-left"></i> Back</button>
-                    <h2 class="text-2xl font-bold">${this.state.currentExamsGrade} ${this.state.currentExamsSection} - Students</h2>
-                 </div>
-                 
-                 <div class="card">
-                    <div class="table-responsive">
-                        <table class="table">
-                            <thead>
-                                <tr>
-                                    <th>#</th>
-                                    <th>Student Name</th>
-                                    <th>Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                ${students.map((s, idx) => `
-                                    <tr>
-                                        <td>${idx + 1}</td>
-                                        <td class="font-medium">${s.fullName}</td>
-                                        <td>
-                                            <button class="btn btn-primary btn-sm" onclick="App.openStudentExamMarks('${s.id}')">
-                                                <i data-feather="edit-3" style="width:14px;"></i> View/Edit Marks
-                                            </button>
-                                        </td>
-                                    </tr>
-                                `).join('')}
-                            </tbody>
-                        </table>
-                    </div>
-                 </div>
-            </div>
-        `;
-    feather.replace();
-},
-
-
-calculateGrade(mark) {
-    mark = parseFloat(mark);
-    if (isNaN(mark)) return '-';
-    if (mark >= 90) return 'A';
-    if (mark >= 80) return 'B';
-    if (mark >= 70) return 'C';
-    if (mark >= 60) return 'D';
-    return 'F';
-},
-
-openStudentExamMarks(studentId) {
-    const student = Store.getStudent(studentId);
-    // Only show modal for 11 subjects
-    const subjects = [
-        "Math", "English", "History", "Physics", "Arabic", "Tarbiya",
-        "Information Technology", "Af-Somali", "Chemistry", "Geography", "Biology"
-    ];
-
-    const term = "Term 1"; // Could be selectable
-
-    const existing = document.getElementById('marks-modal');
-    if (existing) existing.remove();
-
-    const marks = Store.getStudentMarks ? Store.getStudentMarks(studentId, term) : [];
-    // Note: I need to ensure getStudentMarks exists in Store, I added it in previous step.
-
-    const html = `
-             <div id="marks-modal" class="modal-overlay">
-                <div class="modal-content" style="max-width: 600px;">
-                    <h3 class="font-bold text-lg mb-4">Marks for ${student.fullName} (${term})</h3>
-                    <form id="marks-form" class="grid grid-cols-2 gap-4">
-                        ${subjects.map(sub => {
-        const found = marks.find(m => m.subject === sub);
-        const val = found ? found.mark : '';
-        return `
-                                    <div class="flex gap-2 items-end">
-                                        <div class="flex-1">
-                                            <label class="block text-xs font-bold uppercase text-gray-500 mb-1">${sub}</label>
-                                            <input type="number" name="subj_${sub}" value="${val}" class="form-input mark-input" data-subject="${sub}" placeholder="0-100" min="0" max="100">
-                                        </div>
-                                        <div class="w-16">
-                                            <label class="block text-xs font-bold uppercase text-gray-500 mb-1">Grade</label>
-                                            <input type="text" id="grade_${sub}" class="form-input bg-gray-50 text-center font-bold" readonly tabindex="-1">
-                                        </div>
-                                    </div>
-                            `;
-    }).join('')}
-                        <input type="hidden" name="studentId" value="${studentId}">
-                        <div class="col-span-2 mt-4 flex justify-end gap-2">
-                            <button type="button" class="btn btn-ghost" onclick="document.getElementById('marks-modal').remove()">Close</button>
-                            <button type="submit" class="btn btn-primary">Save Marks</button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        `;
-    document.body.insertAdjacentHTML('beforeend', html);
-
-    document.getElementById('marks-form').addEventListener('input', (e) => {
-        if (e.target.classList.contains('mark-input')) {
-            const sub = e.target.getAttribute('data-subject');
-            const val = e.target.value;
-            const grade = App.calculateGrade(val);
-            const gradeField = document.getElementById(`grade_${sub}`);
-            if (gradeField) gradeField.value = grade;
-        }
-    });
-
-    document.getElementById('marks-form').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const fd = new FormData(e.target);
-        const sId = fd.get('studentId');
-
-        subjects.forEach(sub => {
-            const val = fd.get(`subj_${sub}`);
-            if (val !== '') {
-                Store.saveStudentMark(sId, sub, val, term);
-            }
-        });
-
-        App.showToast('Marks saved successfully');
-        document.getElementById('marks-modal').remove();
-    });
-},
-Store.updateExam(id, { status: 'Locked' });
-App.refreshCurrentView();
-App.showToast('Exam locked successfully');
-},
-
-renderExamsGradeFolders(container) {
-    const grades = ["Form 1", "Form 2", "Form 3", "Form 4"];
-    const students = Store.getStudents();
-    container.innerHTML = `
+    renderExamsGradeFolders(container) {
+        const grades = ["Form 1", "Form 2", "Form 3", "Form 4"];
+        const students = Store.getStudents();
+        container.innerHTML = `
             <div style="">
                 <div style="margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: center;">
                     <div>
@@ -1742,8 +979,8 @@ renderExamsGradeFolders(container) {
                 </div>
                 <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1.5rem;">
                     ${grades.map(grade => {
-        const count = students.filter(s => s.grade === grade).length;
-        return `
+            const count = students.filter(s => s.grade === grade).length;
+            return `
                         <div onclick="App.openExamsGrade('${grade}')" class="glass-card" style="padding: 2rem; cursor: pointer; transition: all 0.3s ease; text-align: center; border: 1px solid #f3f4f6;">
                             <div style="width: 64px; height: 64px; background: #fff7ed; color: #f97316; border-radius: 16px; margin: 0 auto 1.5rem; display: flex; align-items: center; justify-content: center;">
                                 <i data-feather="folder" style="width: 32px; height: 32px;"></i>
@@ -1755,19 +992,19 @@ renderExamsGradeFolders(container) {
                 </div>
             </div>
         `;
-    feather.replace();
-},
+        feather.replace();
+    },
 
-openExamsGrade(grade) {
-    this.state.currentExamsGrade = grade;
-    this.refreshCurrentView();
-},
+    openExamsGrade(grade) {
+        this.state.currentExamsGrade = grade;
+        this.refreshCurrentView();
+    },
 
-renderExamsSections(container) {
-    const grade = this.state.currentExamsGrade;
-    const sections = ["A", "B"];
-    const students = Store.getStudents();
-    container.innerHTML = `
+    renderExamsSections(container) {
+        const grade = this.state.currentExamsGrade;
+        const sections = ["A", "B"];
+        const students = Store.getStudents();
+        container.innerHTML = `
             <div style="">
                 <div style="display: flex; gap: 1rem; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
                     <div style="display: flex; gap: 1rem; align-items: center;">
@@ -1783,8 +1020,8 @@ renderExamsSections(container) {
                 </div>
                 <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1.5rem;">
                     ${sections.map(sec => {
-        const count = students.filter(s => s.grade === grade && s.section === sec).length;
-        return `
+            const count = students.filter(s => s.grade === grade && s.section === sec).length;
+            return `
                         <div onclick="App.openExamsSection('${sec}')" class="glass-card" style="padding: 2rem; cursor: pointer; text-align: center; border: 1px solid #f3f4f6;">
                              <div style="width: 54px; height: 54px; background: #eff6ff; color: #3b82f6; border-radius: 12px; margin: 0 auto 1.5rem; display: flex; align-items: center; justify-content: center;">
                                 <i data-feather="users"></i>
@@ -1796,25 +1033,25 @@ renderExamsSections(container) {
                 </div>
             </div>
         `;
-    feather.replace();
-},
+        feather.replace();
+    },
 
-openExamsSection(sec) {
-    this.state.currentExamsSection = sec;
-    this.refreshCurrentView();
-},
+    openExamsSection(sec) {
+        this.state.currentExamsSection = sec;
+        this.refreshCurrentView();
+    },
 
-closeExamsGrade() {
-    this.state.currentExamsGrade = null;
-    this.refreshCurrentView();
-},
+    closeExamsGrade() {
+        this.state.currentExamsGrade = null;
+        this.refreshCurrentView();
+    },
 
-renderExamsSubjects(container) {
-    const subjects = [
-        "Mathematics", "Physics", "Chemistry", "Biology", "English", "Somali", "Arabic",
-        "Islamic Studies", "Geography", "History", "ICT", "Business Studies", "Physical Education"
-    ];
-    container.innerHTML = `
+    renderExamsSubjects(container) {
+        const subjects = [
+            "Mathematics", "Physics", "Chemistry", "Biology", "English", "Somali", "Arabic",
+            "Islamic Studies", "Geography", "History", "ICT", "Business Studies", "Physical Education"
+        ];
+        container.innerHTML = `
             <div style="">
                 <div style="display: flex; gap: 1rem; align-items: center; margin-bottom: 2rem;">
                     <button onclick="App.closeExamsSection()" class="btn glass-card" style="padding: 0.5rem;"><i data-feather="arrow-left"></i></button>
@@ -1832,37 +1069,37 @@ renderExamsSubjects(container) {
                 </div>
             </div>
         `;
-    feather.replace();
-},
+        feather.replace();
+    },
 
-openExamsSubject(sub) {
-    console.log('📖 Opening subject:', sub);
-    this.state.currentExamsSubject = sub;
-    this.refreshCurrentView();
-},
+    openExamsSubject(sub) {
+        console.log('📖 Opening subject:', sub);
+        this.state.currentExamsSubject = sub;
+        this.refreshCurrentView();
+    },
 
-closeExamsSection() {
-    this.state.currentExamsSection = null;
-    this.refreshCurrentView();
-},
+    closeExamsSection() {
+        this.state.currentExamsSection = null;
+        this.refreshCurrentView();
+    },
 
-renderExamRecording(container) {
-    const grade = this.state.currentExamsGrade;
-    const section = this.state.currentExamsSection;
-    const subject = this.state.currentExamsSubject;
-    const term = this.state.currentExamsTerm;
+    renderExamRecording(container) {
+        const grade = this.state.currentExamsGrade;
+        const section = this.state.currentExamsSection;
+        const subject = this.state.currentExamsSubject;
+        const term = this.state.currentExamsTerm;
 
-    const students = Store.getStudents()
-        .filter(s => s.grade === grade && s.section === section)
-        .sort((a, b) => {
-            const nameA = a.fullName || '';
-            const nameB = b.fullName || '';
-            return nameA.localeCompare(nameB);
-        });
+        const students = Store.getStudents()
+            .filter(s => s.grade === grade && s.section === section)
+            .sort((a, b) => {
+                const nameA = a.fullName || '';
+                const nameB = b.fullName || '';
+                return nameA.localeCompare(nameB);
+            });
 
-    const existingRecords = Store.getExamRecords(grade, section, subject, term);
+        const existingRecords = Store.getExamRecords(grade, section, subject, term);
 
-    container.innerHTML = `
+        container.innerHTML = `
             <div style="">
                 <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 2rem;">
                     <div style="display: flex; gap: 1rem; align-items: center;">
@@ -1895,9 +1132,9 @@ renderExamRecording(container) {
                         </thead>
                         <tbody>
                             ${students.map((s, idx) => {
-        const record = existingRecords.find(r => r.studentId === s.id);
-        const score = record ? record.score : '';
-        return `
+            const record = existingRecords.find(r => r.studentId === s.id);
+            const score = record ? record.score : '';
+            return `
                                     <tr style="border-bottom: 1px solid #f3f4f6;">
                                         <td style="padding: 1rem 1.5rem; font-weight: 600; color: #6b7280;">${idx + 1}</td>
                                         <td style="padding: 1rem 1.5rem; font-weight: 500; color: #111827;">${s.fullName}</td>
@@ -1911,112 +1148,112 @@ renderExamRecording(container) {
                                         </td>
                                     </tr>
                                 `;
-    }).join('')}
+        }).join('')}
                         </tbody>
                     </table>
                 </div>
             </div>
         `;
-    feather.replace();
-},
+        feather.replace();
+    },
 
-changeExamsTerm(term) {
-    this.state.currentExamsTerm = term;
-    this.refreshCurrentView();
-},
-
-closeExamsSubject() {
-    this.state.currentExamsSubject = null;
-    this.refreshCurrentView();
-},
-
-saveAllScores() {
-    const inputs = document.querySelectorAll('.exam-score-input');
-    const scores = [];
-    const grade = this.state.currentExamsGrade;
-    const section = this.state.currentExamsSection;
-    const subject = this.state.currentExamsSubject;
-    const term = this.state.currentExamsTerm;
-
-    inputs.forEach(input => {
-        const score = input.value;
-        if (score !== '') {
-            scores.push({
-                studentId: input.dataset.studentId,
-                grade,
-                section,
-                subject,
-                term,
-                score: parseFloat(score)
-            });
-        }
-    });
-
-    if (scores.length > 0) {
-        Store.saveExamScores(scores);
-        this.showToast('Scores saved successfully!');
+    changeExamsTerm(term) {
+        this.state.currentExamsTerm = term;
         this.refreshCurrentView();
-    } else {
-        this.showToast('No scores entered.');
-    }
-},
+    },
 
-exportExamScoresExcel() {
-    const grade = this.state.currentExamsGrade;
-    const section = this.state.currentExamsSection;
-    const subject = this.state.currentExamsSubject;
-    const term = this.state.currentExamsTerm;
+    closeExamsSubject() {
+        this.state.currentExamsSubject = null;
+        this.refreshCurrentView();
+    },
 
-    const students = Store.getStudents().filter(s => s.grade === grade && s.section === section);
-    const existingRecords = Store.getExamRecords(grade, section, subject, term);
+    saveAllScores() {
+        const inputs = document.querySelectorAll('.exam-score-input');
+        const scores = [];
+        const grade = this.state.currentExamsGrade;
+        const section = this.state.currentExamsSection;
+        const subject = this.state.currentExamsSubject;
+        const term = this.state.currentExamsTerm;
 
-    const data = students.map(s => {
-        const record = existingRecords.find(r => r.studentId === s.id);
-        return {
-            Student: s.fullName,
-            Grade: grade,
-            Section: section,
-            Subject: subject,
-            Term: term,
-            Score: record ? record.score : 0
-        };
-    });
+        inputs.forEach(input => {
+            const score = input.value;
+            if (score !== '') {
+                scores.push({
+                    studentId: input.dataset.studentId,
+                    grade,
+                    section,
+                    subject,
+                    term,
+                    score: parseFloat(score)
+                });
+            }
+        });
 
-    this.exportToExcel(data, `Exams_${subject}_${term}_${grade}_${section}`);
-},
+        if (scores.length > 0) {
+            Store.saveExamScores(scores);
+            this.showToast('Scores saved successfully!');
+            this.refreshCurrentView();
+        } else {
+            this.showToast('No scores entered.');
+        }
+    },
 
-// --- Profile Logic ---
-showStudentProfile(studentId) {
-    this.state.currentView = 'student-profile';
-    this.state.currentStudentId = studentId;
-    if (!this.state.activeProfileTab) this.state.activeProfileTab = 'overview';
+    exportExamScoresExcel() {
+        const grade = this.state.currentExamsGrade;
+        const section = this.state.currentExamsSection;
+        const subject = this.state.currentExamsSubject;
+        const term = this.state.currentExamsTerm;
 
-    document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
-    // Keep Students nav active visually as we are deep in that section
-    const stuLink = document.querySelector(`.nav-item[data-view="students"]`);
-    if (stuLink) stuLink.classList.add('active');
+        const students = Store.getStudents().filter(s => s.grade === grade && s.section === section);
+        const existingRecords = Store.getExamRecords(grade, section, subject, term);
 
-    document.getElementById('page-title').textContent = 'Student Profile';
+        const data = students.map(s => {
+            const record = existingRecords.find(r => r.studentId === s.id);
+            return {
+                Student: s.fullName,
+                Grade: grade,
+                Section: section,
+                Subject: subject,
+                Term: term,
+                Score: record ? record.score : 0
+            };
+        });
 
-    const content = document.getElementById('main-content-area');
-    this.renderStudentProfile(content, studentId);
-    feather.replace();
-},
+        this.exportToExcel(data, `Exams_${subject}_${term}_${grade}_${section}`);
+    },
 
-switchProfileTab(tab) {
-    this.state.activeProfileTab = tab;
-    this.showStudentProfile(this.state.currentStudentId);
-},
+    // --- Profile Logic ---
+    showStudentProfile(studentId) {
+        this.state.currentView = 'student-profile';
+        this.state.currentStudentId = studentId;
+        if (!this.state.activeProfileTab) this.state.activeProfileTab = 'overview';
 
-renderStudentProfile(container, studentId) {
-    const student = Store.getStudent(studentId);
-    if (!student) {
-        container.innerHTML = '<p>Student not found.</p>';
-        return;
-    }
+        document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+        // Keep Students nav active visually as we are deep in that section
+        const stuLink = document.querySelector(`.nav-item[data-view="students"]`);
+        if (stuLink) stuLink.classList.add('active');
 
-    const activeTab = this.state.activeProfileTab;
-    const tabClass = (name) => `
+        document.getElementById('page-title').textContent = 'Student Profile';
+
+        const content = document.getElementById('main-content-area');
+        this.renderStudentProfile(content, studentId);
+        feather.replace();
+    },
+
+    switchProfileTab(tab) {
+        this.state.activeProfileTab = tab;
+        this.showStudentProfile(this.state.currentStudentId);
+    },
+
+    renderStudentProfile(container, studentId) {
+        const student = Store.getStudent(studentId);
+        if (!student) {
+            container.innerHTML = '<p>Student not found.</p>';
+            return;
+        }
+
+        const activeTab = this.state.activeProfileTab;
+        const tabClass = (name) => `
             cursor: pointer; 
             padding: 1rem 0; 
             margin-right: 2rem; 
@@ -2025,22 +1262,22 @@ renderStudentProfile(container, studentId) {
             border-bottom: 2px solid ${activeTab === name ? '#f97316' : 'transparent'};
         `;
 
-    // If we came from a specific class folder, back button should go there, else general
-    const backAction = this.state.currentStudentGrade ? "App.renderStudents(document.getElementById('main-content-area'))" : "App.navigateTo('students')";
+        // If we came from a specific class folder, back button should go there, else general
+        const backAction = this.state.currentStudentGrade ? "App.renderStudents(document.getElementById('main-content-area'))" : "App.navigateTo('students')";
 
-    // RBAC: Edit Button visibility
-    const editButton = (this.state.currentUserRole === 'admin' || this.state.currentUserRole === 'teacher') ? `
+        // RBAC: Edit Button visibility
+        const editButton = (this.state.currentUserRole === 'admin' || this.state.currentUserRole === 'teacher') ? `
             <button class="btn" onclick="App.openEditStudentModal('${student.id}')" style="border: 1px solid #e5e7eb; padding: 0.5rem 1rem; border-radius: 20px; font-size: 0.875rem; color: #374151;">
                 <i data-feather="edit-2" style="width: 14px; margin-right: 6px;"></i> Edit
             </button>
         ` : '';
 
-    // RBAC: Fees Tab visibility
-    const feesTab = this.state.currentUserRole === 'admin' ? `
+        // RBAC: Fees Tab visibility
+        const feesTab = this.state.currentUserRole === 'admin' ? `
             <div onclick="App.switchProfileTab('fees')" style="${tabClass('fees')}">Fee History</div>
         ` : '';
 
-    container.innerHTML = `
+        container.innerHTML = `
             <div style="max-width: 1200px; margin: 0 auto;">
                 <button onclick="${backAction}" class="btn" style="margin-bottom: 1rem; background: transparent; color: #6b7280; padding-left: 0;">
                     <i data-feather="arrow-left" style="width: 16px; height: 16px; vertical-align: middle;"></i> Back to List
@@ -2071,31 +1308,31 @@ renderStudentProfile(container, studentId) {
                 </div>
             </div>
         `;
-},
+    },
 
-getProfileTabContent(student) {
-    const attendance = Store.getAttendance().filter(a => a.studentId === student.id);
-    const fees = Store.getFees().filter(f => f.studentId === student.id);
+    getProfileTabContent(student) {
+        const attendance = Store.getAttendance().filter(a => a.studentId === student.id);
+        const fees = Store.getFees().filter(f => f.studentId === student.id);
 
-    switch (this.state.activeProfileTab) {
-        case 'overview': return this.renderTabOverview(student, attendance);
-        case 'attendance': return this.renderTabAttendance(attendance);
-        case 'exams-profile': return this.renderTabExams(student);
-        case 'fees': return this.renderTabFees(fees);
-        default: return this.renderTabOverview(student, attendance);
-    }
-},
+        switch (this.state.activeProfileTab) {
+            case 'overview': return this.renderTabOverview(student, attendance);
+            case 'attendance': return this.renderTabAttendance(attendance);
+            case 'exams-profile': return this.renderTabExams(student);
+            case 'fees': return this.renderTabFees(fees);
+            default: return this.renderTabOverview(student, attendance);
+        }
+    },
 
-renderTabExams(student) {
-    const subjects = [
-        "Mathematics", "Physics", "Chemistry", "Biology", "English", "Somali", "Arabic",
-        "Islamic Studies", "Geography", "History", "ICT", "Business Studies", "Physical Education"
-    ];
+    renderTabExams(student) {
+        const subjects = [
+            "Mathematics", "Physics", "Chemistry", "Biology", "English", "Somali", "Arabic",
+            "Islamic Studies", "Geography", "History", "ICT", "Business Studies", "Physical Education"
+        ];
 
-    const term = this.state.currentExamsTerm || 'Midterm';
-    const exams = Store.state.exams.filter(e => e.studentId === student.id && e.term === term);
+        const term = this.state.currentExamsTerm || 'Midterm';
+        const exams = Store.state.exams.filter(e => e.studentId === student.id && e.term === term);
 
-    return `
+        return `
             <div style="background: white; border-radius: 12px; padding: 1.5rem; border: 1px solid #f3f4f6;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
                     <h3 style="font-weight: 700; color: #111827; font-size: 1rem;">Report Card - ${term}</h3>
@@ -2116,22 +1353,22 @@ renderTabExams(student) {
                         </thead>
                         <tbody>
                             ${subjects.map(sub => {
-        const record = exams.find(e => e.subject === sub);
-        const score = record ? record.score : '-';
-        let grade = '-';
-        let color = '#6b7280';
+            const record = exams.find(e => e.subject === sub);
+            const score = record ? record.score : '-';
+            let grade = '-';
+            let color = '#6b7280';
 
-        if (record) {
-            const s = record.score;
-            if (s >= 90) { grade = 'A+'; color = '#10b981'; }
-            else if (s >= 80) { grade = 'A'; color = '#10b981'; }
-            else if (s >= 70) { grade = 'B'; color = '#3b82f6'; }
-            else if (s >= 60) { grade = 'C'; color = '#f59e0b'; }
-            else if (s >= 50) { grade = 'D'; color = '#f97316'; }
-            else { grade = 'F'; color = '#ef4444'; }
-        }
+            if (record) {
+                const s = record.score;
+                if (s >= 90) { grade = 'A+'; color = '#10b981'; }
+                else if (s >= 80) { grade = 'A'; color = '#10b981'; }
+                else if (s >= 70) { grade = 'B'; color = '#3b82f6'; }
+                else if (s >= 60) { grade = 'C'; color = '#f59e0b'; }
+                else if (s >= 50) { grade = 'D'; color = '#f97316'; }
+                else { grade = 'F'; color = '#ef4444'; }
+            }
 
-        return `
+            return `
                                     <tr style="border-bottom: 1px solid #f3f4f6;">
                                         <td style="padding: 0.875rem 1rem; color: #374151; font-weight: 500;">${sub}</td>
                                         <td style="padding: 0.875rem 1rem; text-align: center; font-weight: 600;">${score}</td>
@@ -2140,25 +1377,25 @@ renderTabExams(student) {
                                         </td>
                                     </tr>
                                 `;
-    }).join('')}
+        }).join('')}
                         </tbody>
                     </table>
                 </div>
             </div>
         `;
-},
+    },
 
-changeProfileExamsTerm(term) {
-    this.state.currentExamsTerm = term;
-    this.showStudentProfile(this.state.currentStudentId);
-},
+    changeProfileExamsTerm(term) {
+        this.state.currentExamsTerm = term;
+        this.showStudentProfile(this.state.currentStudentId);
+    },
 
-renderTabOverview(student, attendance) {
-    const present = attendance.filter(a => a.status === 'Present').length;
-    const absent = attendance.filter(a => a.status === 'Absent').length;
-    const late = attendance.filter(a => a.status === 'Late').length;
+    renderTabOverview(student, attendance) {
+        const present = attendance.filter(a => a.status === 'Present').length;
+        const absent = attendance.filter(a => a.status === 'Absent').length;
+        const late = attendance.filter(a => a.status === 'Late').length;
 
-    return `
+        return `
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem;">
                 <div style="background: white; border-radius: 12px; padding: 1.5rem; border: 1px solid #f3f4f6;">
                     <h3 style="font-weight: 700; margin-bottom: 1rem; color: #111827; font-size: 1rem;">Personal Information</h3>
@@ -2202,23 +1439,23 @@ renderTabOverview(student, attendance) {
                 </div>
             </div>
         `;
-},
+    },
 
-renderTabAttendance(attendance) {
-    const total = attendance.length;
-    const present = attendance.filter(a => a.status === 'Present').length;
-    const late = attendance.filter(a => a.status === 'Late').length;
-    const rate = total ? Math.round((present / total) * 100) : 0;
+    renderTabAttendance(attendance) {
+        const total = attendance.length;
+        const present = attendance.filter(a => a.status === 'Present').length;
+        const late = attendance.filter(a => a.status === 'Late').length;
+        const rate = total ? Math.round((present / total) * 100) : 0;
 
-    const days = [];
-    for (let i = 14; i >= 0; i--) {
-        const d = new Date(); d.setDate(d.getDate() - i);
-        const dateStr = d.toISOString().split('T')[0];
-        const record = attendance.find(a => a.date === dateStr);
-        days.push({ date: dateStr, status: record ? record.status : 'None' });
-    }
+        const days = [];
+        for (let i = 14; i >= 0; i--) {
+            const d = new Date(); d.setDate(d.getDate() - i);
+            const dateStr = d.toISOString().split('T')[0];
+            const record = attendance.find(a => a.date === dateStr);
+            days.push({ date: dateStr, status: record ? record.status : 'None' });
+        }
 
-    return `
+        return `
             <div style="background: white; border-radius: 12px; padding: 1.5rem; border: 1px solid #f3f4f6;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
                     <h3 style="font-weight: 700; color: #111827; font-size: 1rem;">Attendance (Last 15 Days)</h3>
@@ -2226,26 +1463,26 @@ renderTabAttendance(attendance) {
                 </div>
                 <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 8px; margin-bottom: 1.5rem;">
                     ${days.map(d => {
-        let color = '#f9fafb';
-        let textColor = '#6b7280';
-        if (d.status === 'Present') { color = '#ecfdf5'; textColor = '#059669'; }
-        if (d.status === 'Absent') { color = '#fef2f2'; textColor = '#dc2626'; }
-        if (d.status === 'Late') { color = '#fffbeb'; textColor = '#d97706'; }
+            let color = '#f9fafb';
+            let textColor = '#6b7280';
+            if (d.status === 'Present') { color = '#ecfdf5'; textColor = '#059669'; }
+            if (d.status === 'Absent') { color = '#fef2f2'; textColor = '#dc2626'; }
+            if (d.status === 'Late') { color = '#fffbeb'; textColor = '#d97706'; }
 
-        return `
+            return `
                             <div style="background:${color}; color:${textColor}; padding:8px; border-radius:8px; text-align:center; border:1px solid rgba(0,0,0,0.03);">
                                 <div style="font-size:0.6rem; margin-bottom:4px;">${d.date.slice(5)}</div>
                                 <div style="font-weight:700; font-size:0.8rem;">${d.status.charAt(0)}</div>
                             </div>
                         `;
-    }).join('')}
+        }).join('')}
                 </div>
             </div>
         `;
-},
+    },
 
-renderTabFees(fees) {
-    return `
+    renderTabFees(fees) {
+        return `
             <div style="background: white; border-radius: 12px; padding: 1.5rem; border: 1px solid #f3f4f6;">
                 <h3 style="font-weight: 700; color: #111827; margin-bottom: 1rem; font-size: 1rem;">Fee Payments</h3>
                 <div style="overflow-x: auto;">
@@ -2261,13 +1498,13 @@ renderTabFees(fees) {
                         </thead>
                         <tbody>
                             ${fees.map(f => {
-        let statusColor = '#3b82f6';
-        let statusBg = '#eff6ff';
-        if (f.status === 'PAID') { statusColor = '#059669'; statusBg = '#ecfdf5'; }
-        if (f.status === 'OVERDUE') { statusColor = '#dc2626'; statusBg = '#fef2f2'; }
-        if (f.status === 'PENDING') { statusColor = '#d97706'; statusBg = '#fffbeb'; }
+            let statusColor = '#3b82f6';
+            let statusBg = '#eff6ff';
+            if (f.status === 'PAID') { statusColor = '#059669'; statusBg = '#ecfdf5'; }
+            if (f.status === 'OVERDUE') { statusColor = '#dc2626'; statusBg = '#fef2f2'; }
+            if (f.status === 'PENDING') { statusColor = '#d97706'; statusBg = '#fffbeb'; }
 
-        return `
+            return `
                                 <tr>
                                     <td style="font-weight:600; color:#1f2937;">${f.month}</td>
                                     <td style="color:#6b7280;">$${f.amount}</td>
@@ -2282,7 +1519,7 @@ renderTabFees(fees) {
                                     </td>
                                 </tr>
                                 `;
-    }).join('')}
+        }).join('')}
                         </tbody>
                     </table>
                 </div>
@@ -2294,51 +1531,51 @@ renderTabFees(fees) {
                 ` : ''}
             </div>
         `;
-},
+    },
 
-sendReminder(stuId) {
-    this.showToast('Reminder sent to parent successfully!');
-    Store.logAction('Fee Alert', `Sent payment reminder for student ${stuId}`, JSON.parse(sessionStorage.getItem('dugsiga_user')).username);
-},
+    sendReminder(stuId) {
+        this.showToast('Reminder sent to parent successfully!');
+        Store.logAction('Fee Alert', `Sent payment reminder for student ${stuId}`, JSON.parse(sessionStorage.getItem('dugsiga_user')).username);
+    },
 
-// --- Views ---
+    // --- Views ---
 
-renderDashboard(container) {
-    // UPDATED FINANCIAL CALIBRATION (111 Paying Students, $50 Fee)
-    const students = Store.getStudents();
-    const allFees = Store.getFees();
-    const activeMonth = "January";
-    const currentYear = Store.state.currentYear;
-    const revenuePeriod = this.state.revenuePeriod || 'month';
+    renderDashboard(container) {
+        // UPDATED FINANCIAL CALIBRATION (111 Paying Students, $50 Fee)
+        const students = Store.getStudents();
+        const allFees = Store.getFees();
+        const activeMonth = "January";
+        const currentYear = Store.state.currentYear;
+        const revenuePeriod = this.state.revenuePeriod || 'month';
 
-    const totalStuCount = 160;
-    const freeStuCount = 49; // Total free students
-    const payingStuCount = 111; // 160 - 49 = 111 paying students
-    const feePerStudent = 50;
+        const totalStuCount = 160;
+        const freeStuCount = 49; // Total free students
+        const payingStuCount = 111; // 160 - 49 = 111 paying students
+        const feePerStudent = 50;
 
-    // Revenue calculations based on time period
-    let expectedRevenue, collectedRevenue, pendingRevenue;
+        // Revenue calculations based on time period
+        let expectedRevenue, collectedRevenue, pendingRevenue;
 
-    if (revenuePeriod === 'month') {
-        expectedRevenue = payingStuCount * feePerStudent; // $5,550
-        collectedRevenue = 3250; // $3,250
-        pendingRevenue = expectedRevenue - collectedRevenue; // $2,300
-    } else if (revenuePeriod === 'term') {
-        // Term = 3 months
-        expectedRevenue = payingStuCount * feePerStudent * 3; // $16,650
-        collectedRevenue = 3250 * 3; // $9,750
-        pendingRevenue = expectedRevenue - collectedRevenue; // $6,900
-    } else { // year
-        // Year = 12 months
-        expectedRevenue = payingStuCount * feePerStudent * 12; // $66,600
-        collectedRevenue = 3250 * 12; // $39,000
-        pendingRevenue = expectedRevenue - collectedRevenue; // $27,600
-    }
+        if (revenuePeriod === 'month') {
+            expectedRevenue = payingStuCount * feePerStudent; // $5,550
+            collectedRevenue = 3250; // $3,250
+            pendingRevenue = expectedRevenue - collectedRevenue; // $2,300
+        } else if (revenuePeriod === 'term') {
+            // Term = 3 months
+            expectedRevenue = payingStuCount * feePerStudent * 3; // $16,650
+            collectedRevenue = 3250 * 3; // $9,750
+            pendingRevenue = expectedRevenue - collectedRevenue; // $6,900
+        } else { // year
+            // Year = 12 months
+            expectedRevenue = payingStuCount * feePerStudent * 12; // $66,600
+            collectedRevenue = 3250 * 12; // $39,000
+            pendingRevenue = expectedRevenue - collectedRevenue; // $27,600
+        }
 
-    const paidStudents = Math.floor(collectedRevenue / feePerStudent);
-    const unpaidStudents = payingStuCount - paidStudents;
+        const paidStudents = Math.floor(collectedRevenue / feePerStudent);
+        const unpaidStudents = payingStuCount - paidStudents;
 
-    container.innerHTML = `
+        container.innerHTML = `
             <div style=" max-width: 1400px; margin: 0 auto;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
                     <div>
@@ -2420,110 +1657,110 @@ renderDashboard(container) {
             </div>
         `;
 
-    feather.replace();
+        feather.replace();
 
-    // Use a timeout to ensure canvas is ready in DOM
-    setTimeout(() => {
-        this.initDashboardCharts(allFees, students); // Pass allFees and students for chart data
-    }, 50);
-},
+        // Use a timeout to ensure canvas is ready in DOM
+        setTimeout(() => {
+            this.initDashboardCharts(allFees, students); // Pass allFees and students for chart data
+        }, 50);
+    },
 
-changeRevenuePeriod(period) {
-    this.state.revenuePeriod = period;
-    this.renderDashboard(document.getElementById('main-content-area'));
-},
+    changeRevenuePeriod(period) {
+        this.state.revenuePeriod = period;
+        this.renderDashboard(document.getElementById('main-content-area'));
+    },
 
-initDashboardCharts(allFees, students) {
-    const revCtx = document.getElementById('revenueChart');
-    const attCtx = document.getElementById('attendanceChart');
-    if (!revCtx || !attCtx) return;
+    initDashboardCharts(allFees, students) {
+        const revCtx = document.getElementById('revenueChart');
+        const attCtx = document.getElementById('attendanceChart');
+        if (!revCtx || !attCtx) return;
 
-    // Dynamic Attendance Today calculation
-    const today = new Date().toISOString().split('T')[0];
-    const attendance = Store.getAttendance(); // Get fresh daily data
-    const todayRecords = attendance.filter(a => a.date === today);
-    const presentCnt = todayRecords.filter(r => r.status === 'Present').length;
-    const absentCnt = todayRecords.filter(r => r.status === 'Absent').length;
-    const lateCnt = todayRecords.filter(r => r.status === 'Late').length;
-    const unmarkedCnt = Math.max(0, students.length - todayRecords.length);
+        // Dynamic Attendance Today calculation
+        const today = new Date().toISOString().split('T')[0];
+        const attendance = Store.getAttendance(); // Get fresh daily data
+        const todayRecords = attendance.filter(a => a.date === today);
+        const presentCnt = todayRecords.filter(r => r.status === 'Present').length;
+        const absentCnt = todayRecords.filter(r => r.status === 'Absent').length;
+        const lateCnt = todayRecords.filter(r => r.status === 'Late').length;
+        const unmarkedCnt = Math.max(0, students.length - todayRecords.length);
 
-    new Chart(revCtx, {
-        type: 'line',
-        data: {
-            labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
-            datasets: [{
-                label: 'Collected Revenue ($)',
-                data: [1480, 1600, 1300, 1800, 1750, 1900, 0, 0, 0, 0, 0, 0], // Sample trend
-                borderColor: '#6366f1',
-                backgroundColor: 'rgba(99, 102, 241, 0.1)',
-                tension: 0.4,
-                fill: true
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
-            scales: { y: { beginAtZero: true, grid: { borderDash: [5, 5] } } }
-        }
-    });
+        new Chart(revCtx, {
+            type: 'line',
+            data: {
+                labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+                datasets: [{
+                    label: 'Collected Revenue ($)',
+                    data: [1480, 1600, 1300, 1800, 1750, 1900, 0, 0, 0, 0, 0, 0], // Sample trend
+                    borderColor: '#6366f1',
+                    backgroundColor: 'rgba(99, 102, 241, 0.1)',
+                    tension: 0.4,
+                    fill: true
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true, grid: { borderDash: [5, 5] } } }
+            }
+        });
 
-    new Chart(attCtx, {
-        type: 'doughnut',
-        data: {
-            labels: ['Present', 'Absent', 'Late', 'Unmarked'],
-            datasets: [{
-                data: [presentCnt, absentCnt, lateCnt, unmarkedCnt],
-                backgroundColor: ['#10b981', '#ef4444', '#f59e0b', '#f3f4f6'],
-                borderWidth: 0,
-                weight: 2
-            }]
-        },
-        options: {
-            cutout: '75%',
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { display: false } }
-        }
-    });
-},
+        new Chart(attCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Present', 'Absent', 'Late', 'Unmarked'],
+                datasets: [{
+                    data: [presentCnt, absentCnt, lateCnt, unmarkedCnt],
+                    backgroundColor: ['#10b981', '#ef4444', '#f59e0b', '#f3f4f6'],
+                    borderWidth: 0,
+                    weight: 2
+                }]
+            },
+            options: {
+                cutout: '75%',
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } }
+            }
+        });
+    },
 
-openClassFolder(grade) {
-    this.state.currentStudentGrade = grade;
-    this.state.currentStudentSection = null;
-    this.refreshCurrentView();
-},
-
-openClassSection(section) {
-    this.state.currentStudentSection = section;
-    this.refreshCurrentView();
-},
-
-closeClassFolder() {
-    if (this.state.currentStudentSection) {
+    openClassFolder(grade) {
+        this.state.currentStudentGrade = grade;
         this.state.currentStudentSection = null;
-    } else {
-        this.state.currentStudentGrade = null;
-    }
-    this.refreshCurrentView();
-},
+        this.refreshCurrentView();
+    },
 
-renderStudents(container) {
-    if (!this.state.currentStudentGrade) {
-        this.renderClassFolders(container);
-    } else if (!this.state.currentStudentSection) {
-        this.renderClassSections(container);
-    } else {
-        this.renderStudentList(container);
-    }
-},
+    openClassSection(section) {
+        this.state.currentStudentSection = section;
+        this.refreshCurrentView();
+    },
 
-renderClassSections(container) {
-    const grade = this.state.currentStudentGrade;
-    const sections = ["A", "B"];
-    const students = Store.getStudents();
+    closeClassFolder() {
+        if (this.state.currentStudentSection) {
+            this.state.currentStudentSection = null;
+        } else {
+            this.state.currentStudentGrade = null;
+        }
+        this.refreshCurrentView();
+    },
 
-    container.innerHTML = `
+    renderStudents(container) {
+        if (!this.state.currentStudentGrade) {
+            this.renderClassFolders(container);
+        } else if (!this.state.currentStudentSection) {
+            this.renderClassSections(container);
+        } else {
+            this.renderStudentList(container);
+        }
+    },
+
+    renderClassSections(container) {
+        const grade = this.state.currentStudentGrade;
+        const sections = ["A", "B"];
+        const students = Store.getStudents();
+
+        container.innerHTML = `
     <div >
                 <div style="display: flex; gap: 1rem; align-items: center; margin-bottom: 2rem;">
                     <button onclick="App.closeClassFolder()" class="btn glass-card" style="padding: 0.5rem;"><i data-feather="arrow-left"></i></button>
@@ -2535,8 +1772,8 @@ renderClassSections(container) {
                 
                 <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1.5rem;">
                     ${sections.map(sec => {
-        const count = students.filter(s => s.grade === grade && s.section === sec).length;
-        return `
+            const count = students.filter(s => s.grade === grade && s.section === sec).length;
+            return `
                         <div onclick="App.openClassSection('${sec}')" class="glass-card" style="padding: 2rem; cursor: pointer; text-align: center; border: 1px solid #f3f4f6;">
                              <div style="width: 54px; height: 54px; background: #eff6ff; color: #3b82f6; border-radius: 12px; margin: 0 auto 1.5rem; display: flex; align-items: center; justify-content: center;">
                                 <i data-feather="users"></i>
@@ -2548,21 +1785,21 @@ renderClassSections(container) {
                 </div>
             </div>
     `;
-    feather.replace();
-},
+        feather.replace();
+    },
 
-renderStudentList(container) {
-    const grade = this.state.currentStudentGrade;
-    const section = this.state.currentStudentSection;
-    const students = Store.getStudents()
-        .filter(s => s.grade === grade && s.section === section)
-        .sort((a, b) => a.listNumber - b.listNumber);
+    renderStudentList(container) {
+        const grade = this.state.currentStudentGrade;
+        const section = this.state.currentStudentSection;
+        const students = Store.getStudents()
+            .filter(s => s.grade === grade && s.section === section)
+            .sort((a, b) => a.listNumber - b.listNumber);
 
-    // RBAC: Add Student Button
-    const addStudentBtn = (this.state.currentUserRole === 'admin' || this.state.currentUserRole === 'teacher') ?
-        `<button class="btn btn-primary" onclick="App.openAddStudentModal()">+ Add Student</button>` : '';
+        // RBAC: Add Student Button
+        const addStudentBtn = (this.state.currentUserRole === 'admin' || this.state.currentUserRole === 'teacher') ?
+            `<button class="btn btn-primary" onclick="App.openAddStudentModal()">+ Add Student</button>` : '';
 
-    container.innerHTML = `
+        container.innerHTML = `
             <div class="animate-fade-in">
                 <div style="display: flex; gap: 1rem; align-items: center; margin-bottom: 1.5rem;">
                     <button onclick="App.closeClassFolder()" class="btn" style="background: white; border: 1px solid #e5e7eb; color: #374151; padding: 0.5rem;">
@@ -2597,8 +1834,8 @@ renderStudentList(container) {
                             </thead>
                             <tbody id="student-table-body">
                                 ${students.map((s, idx) => {
-        // RBAC: Edit Button
-        const editBtn = (this.state.currentUserRole === 'admin' || this.state.currentUserRole === 'teacher') ? `
+            // RBAC: Edit Button
+            const editBtn = (this.state.currentUserRole === 'admin' || this.state.currentUserRole === 'teacher') ? `
                                         <button class="btn btn-edit" onclick="App.openEditStudentModal('${s.id}')" title="Edit">
                                             <i data-feather="edit-2" style="width: 14px; height: 14px;"></i>
                                         </button>
@@ -2607,7 +1844,7 @@ renderStudentList(container) {
                                         </button>
                                     ` : '';
 
-        return `
+            return `
                                         <tr>
                                             <td style="color: #6b7280; font-weight: 600;">${idx + 1}</td>
                                             <td class="font-medium" style="cursor: pointer; color: #3b82f6;" onclick="App.showStudentProfile('${s.id}')">
@@ -2637,54 +1874,54 @@ renderStudentList(container) {
             </div>
         `;
 
-    const searchInput = document.getElementById('search-student');
-    if (searchInput) {
-        searchInput.addEventListener('input', (e) => {
-            const query = e.target.value.toLowerCase();
-            document.querySelectorAll('#student-table-body tr').forEach(row => {
-                row.style.display = row.innerText.toLowerCase().includes(query) ? '' : 'none';
+        const searchInput = document.getElementById('search-student');
+        if (searchInput) {
+            searchInput.addEventListener('input', (e) => {
+                const query = e.target.value.toLowerCase();
+                document.querySelectorAll('#student-table-body tr').forEach(row => {
+                    row.style.display = row.innerText.toLowerCase().includes(query) ? '' : 'none';
+                });
             });
-        });
-    }
-    feather.replace();
-},
+        }
+        feather.replace();
+    },
 
-openAddStudentModal() {
-    this.toggleModal('modal-container', true);
-},
+    openAddStudentModal() {
+        this.toggleModal('modal-container', true);
+    },
 
-openEditStudentModal(id) {
-    const student = Store.getStudents().find(s => s.id === id);
-    if (!student) return;
+    openEditStudentModal(id) {
+        const student = Store.getStudents().find(s => s.id === id);
+        if (!student) return;
 
-    document.getElementById('edit-id').value = student.id;
-    document.getElementById('edit-fullName').value = student.fullName;
-    document.getElementById('edit-grade').value = student.grade;
-    document.getElementById('edit-section').value = student.section;
-    document.getElementById('edit-parentName').value = student.parentName;
-    document.getElementById('edit-parentPhone').value = student.parentPhone;
+        document.getElementById('edit-id').value = student.id;
+        document.getElementById('edit-fullName').value = student.fullName;
+        document.getElementById('edit-grade').value = student.grade;
+        document.getElementById('edit-section').value = student.section;
+        document.getElementById('edit-parentName').value = student.parentName;
+        document.getElementById('edit-parentPhone').value = student.parentPhone;
 
-    this.toggleModal('edit-student-modal', true);
-},
+        this.toggleModal('edit-student-modal', true);
+    },
 
-showStudentProfile(id) {
-    const student = Store.getStudent(id);
-    if (!student) return;
+    showStudentProfile(id) {
+        const student = Store.getStudent(id);
+        if (!student) return;
 
-    const container = document.getElementById('main-content-area');
-    const fees = Store.getStudentFees(id);
-    const attendance = Store.getStudentAttendance(id);
+        const container = document.getElementById('main-content-area');
+        const fees = Store.getStudentFees(id);
+        const attendance = Store.getStudentAttendance(id);
 
-    // Calculate totals
-    const totalPaid = fees.filter(f => f.status === 'PAID').reduce((sum, f) => sum + f.amountPaid, 0);
-    const totalPending = fees.filter(f => f.status === 'UNPAID').reduce((sum, f) => sum + (f.amount - f.amountPaid), 0);
+        // Calculate totals
+        const totalPaid = fees.filter(f => f.status === 'PAID').reduce((sum, f) => sum + f.amountPaid, 0);
+        const totalPending = fees.filter(f => f.status === 'UNPAID').reduce((sum, f) => sum + (f.amount - f.amountPaid), 0);
 
-    const present = attendance.filter(a => a.status === 'Present').length;
-    const absent = attendance.filter(a => a.status === 'Absent').length;
-    const late = attendance.filter(a => a.status === 'Late').length;
-    const attendanceRate = attendance.length > 0 ? Math.round((present / attendance.length) * 100) : 0;
+        const present = attendance.filter(a => a.status === 'Present').length;
+        const absent = attendance.filter(a => a.status === 'Absent').length;
+        const late = attendance.filter(a => a.status === 'Late').length;
+        const attendanceRate = attendance.length > 0 ? Math.round((present / attendance.length) * 100) : 0;
 
-    container.innerHTML = `
+        container.innerHTML = `
             <div class="animate-fade-in">
                 <button onclick="App.renderStudents(document.getElementById('main-content-area'))" class="btn mb-4" style="background: white; border: 1px solid #e5e7eb; color: #374151;">
                     <i data-feather="arrow-left" style="width: 16px;"></i> Back to List
@@ -2798,14 +2035,14 @@ showStudentProfile(id) {
                 </div>
             </div>
         `;
-    feather.replace();
-},
+        feather.replace();
+    },
 
-renderClassFolders(container) {
-    const grades = ["Form 1", "Form 2", "Form 3", "Form 4"];
-    const students = Store.getStudents();
+    renderClassFolders(container) {
+        const grades = ["Form 1", "Form 2", "Form 3", "Form 4"];
+        const students = Store.getStudents();
 
-    container.innerHTML = `
+        container.innerHTML = `
     <div >
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
                     <div>
@@ -2819,8 +2056,8 @@ renderClassFolders(container) {
                 
                 <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1.5rem;">
                     ${grades.map(grade => {
-        const count = students.filter(s => s.grade === grade).length;
-        return `
+            const count = students.filter(s => s.grade === grade).length;
+            return `
                         <div onclick="App.openClassFolder('${grade}')" class="glass-card" style="padding: 2rem; cursor: pointer; text-align: center;">
                             <div style="width: 54px; height: 54px; background: #eff6ff; color: #3b82f6; border-radius: 12px; margin: 0 auto 1.5rem; display: flex; align-items: center; justify-content: center;">
                                 <i data-feather="users"></i>
@@ -2832,59 +2069,59 @@ renderClassFolders(container) {
                 </div>
             </div>
     `;
-    feather.replace();
-},
+        feather.replace();
+    },
 
-// --- Attendance Logic ---
+    // --- Attendance Logic ---
 
-openAttendanceFolder(grade) {
-    this.state.currentAttendanceGrade = grade;
-    this.state.currentAttendanceSection = null;
-    this.state.currentAttendanceMonth = null;
-    this.refreshCurrentView();
-},
-
-openAttendanceSection(section) {
-    this.state.currentAttendanceSection = section;
-    this.state.currentAttendanceMonth = null;
-    this.refreshCurrentView();
-},
-
-openAttendanceMonth(monthStr) {
-    this.state.currentAttendanceMonth = monthStr;
-    this.refreshCurrentView();
-},
-
-closeAttendanceFolder() {
-    if (this.state.currentAttendanceMonth) {
-        this.state.currentAttendanceMonth = null;
-    } else if (this.state.currentAttendanceSection) {
+    openAttendanceFolder(grade) {
+        this.state.currentAttendanceGrade = grade;
         this.state.currentAttendanceSection = null;
-    } else {
-        this.state.currentAttendanceGrade = null;
-    }
-    this.refreshCurrentView();
-},
+        this.state.currentAttendanceMonth = null;
+        this.refreshCurrentView();
+    },
 
-renderAttendance(container) {
-    if (!this.state.currentAttendanceGrade) {
-        this.renderAttendanceFolders(container);
-    } else if (!this.state.currentAttendanceSection) {
-        this.renderAttendanceSections(container);
-    } else if (!this.state.currentAttendanceMonth) {
-        this.renderAttendanceMonths(container);
-    } else {
-        this.renderAttendanceGrid(container);
-    }
-},
+    openAttendanceSection(section) {
+        this.state.currentAttendanceSection = section;
+        this.state.currentAttendanceMonth = null;
+        this.refreshCurrentView();
+    },
 
-renderAttendanceSections(container) {
-    const grade = this.state.currentAttendanceGrade;
-    const sections = ["Section A", "Section B"];
-    const settings = Store.getSettings();
-    const headTeacher = settings.headTeachers[grade] || 'Not Assigned';
+    openAttendanceMonth(monthStr) {
+        this.state.currentAttendanceMonth = monthStr;
+        this.refreshCurrentView();
+    },
 
-    container.innerHTML = `
+    closeAttendanceFolder() {
+        if (this.state.currentAttendanceMonth) {
+            this.state.currentAttendanceMonth = null;
+        } else if (this.state.currentAttendanceSection) {
+            this.state.currentAttendanceSection = null;
+        } else {
+            this.state.currentAttendanceGrade = null;
+        }
+        this.refreshCurrentView();
+    },
+
+    renderAttendance(container) {
+        if (!this.state.currentAttendanceGrade) {
+            this.renderAttendanceFolders(container);
+        } else if (!this.state.currentAttendanceSection) {
+            this.renderAttendanceSections(container);
+        } else if (!this.state.currentAttendanceMonth) {
+            this.renderAttendanceMonths(container);
+        } else {
+            this.renderAttendanceGrid(container);
+        }
+    },
+
+    renderAttendanceSections(container) {
+        const grade = this.state.currentAttendanceGrade;
+        const sections = ["Section A", "Section B"];
+        const settings = Store.getSettings();
+        const headTeacher = settings.headTeachers[grade] || 'Not Assigned';
+
+        container.innerHTML = `
     <div style = "" >
                 <h2 style="font-size: 1.5rem; font-weight: 700; color: #111827; margin-bottom: 2rem;">Attendance</h2>
                 
@@ -2911,18 +2148,18 @@ renderAttendanceSections(container) {
                 </div>
             </div>
     `;
-    feather.replace();
-},
+        feather.replace();
+    },
 
-renderAttendanceMonths(container) {
-    const grade = this.state.currentAttendanceGrade;
-    const section = this.state.currentAttendanceSection;
-    const months = [
-        "January", "February", "March", "April", "May", "June",
-        "July", "August", "September", "October", "November", "December"
-    ];
+    renderAttendanceMonths(container) {
+        const grade = this.state.currentAttendanceGrade;
+        const section = this.state.currentAttendanceSection;
+        const months = [
+            "January", "February", "March", "April", "May", "June",
+            "July", "August", "September", "October", "November", "December"
+        ];
 
-    container.innerHTML = `
+        container.innerHTML = `
     <div >
                 <div style="display: flex; gap: 1rem; align-items: center; margin-bottom: 2rem;">
                     <button onclick="App.closeAttendanceFolder()" class="btn glass-card" style="padding: 0.5rem;"><i data-feather="arrow-left"></i></button>
@@ -2934,8 +2171,8 @@ renderAttendanceMonths(container) {
                 
                 <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 1rem;">
                     ${months.map((m, i) => {
-        const monthNum = (i + 1).toString().padStart(2, '0');
-        return `
+            const monthNum = (i + 1).toString().padStart(2, '0');
+            return `
                         <div onclick="App.openAttendanceMonth('2026-${monthNum}')" class="glass-card" style="padding: 1.5rem; cursor: pointer; text-align: center; border: 1px solid rgba(0,0,0,0.05);">
                             <h4 style="font-weight: 600; color: #111827;">${m}</h4>
                             <span style="font-size: 0.75rem; color: #9ca3af;">2026</span>
@@ -2944,23 +2181,23 @@ renderAttendanceMonths(container) {
                 </div>
             </div>
     `;
-    feather.replace();
-},
+        feather.replace();
+    },
 
 
-renderAttendanceGrid(container) {
-    const grade = this.state.currentAttendanceGrade;
-    const section = this.state.currentAttendanceSection;
-    const monthStr = this.state.currentAttendanceMonth; // "2026-01"
-    const [year, month] = monthStr.split('-').map(Number);
+    renderAttendanceGrid(container) {
+        const grade = this.state.currentAttendanceGrade;
+        const section = this.state.currentAttendanceSection;
+        const monthStr = this.state.currentAttendanceMonth; // "2026-01"
+        const [year, month] = monthStr.split('-').map(Number);
 
-    const monthName = new Date(year, month - 1).toLocaleString('en-us', { month: 'long' });
-    const daysInMonth = new Date(year, month, 0).getDate();
+        const monthName = new Date(year, month - 1).toLocaleString('en-us', { month: 'long' });
+        const daysInMonth = new Date(year, month, 0).getDate();
 
-    const students = Store.getStudents().filter(s => s.grade === grade && s.section === section);
-    const attendance = Store.getAttendance();
+        const students = Store.getStudents().filter(s => s.grade === grade && s.section === section);
+        const attendance = Store.getAttendance();
 
-    container.innerHTML = `
+        container.innerHTML = `
     <div class="glass-card" style = "padding: 1.5rem; min-height: 500px; display: flex; flex-direction: column;" >
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
                     <div style="display: flex; gap: 1rem; align-items: center;">
@@ -3000,23 +2237,23 @@ renderAttendanceGrid(container) {
                                         </div>
                                     </td>
                                     ${Array.from({ length: daysInMonth }, (_, i) => {
-        const dateStr = `${year}-${month.toString().padStart(2, '0')}-${(i + 1).toString().padStart(2, '0')}`;
-        const record = attendance.find(a => a.studentId === s.id && a.date === dateStr);
-        let bgColor = '#f9fafb';
-        let label = '';
-        if (record) {
-            if (record.status === 'Present') { bgColor = '#10b981'; label = 'P'; }
-            if (record.status === 'Absent') { bgColor = '#ef4444'; label = 'A'; }
-            if (record.status === 'Late') { bgColor = '#f59e0b'; label = 'L'; }
-        }
-        return `
+            const dateStr = `${year}-${month.toString().padStart(2, '0')}-${(i + 1).toString().padStart(2, '0')}`;
+            const record = attendance.find(a => a.studentId === s.id && a.date === dateStr);
+            let bgColor = '#f9fafb';
+            let label = '';
+            if (record) {
+                if (record.status === 'Present') { bgColor = '#10b981'; label = 'P'; }
+                if (record.status === 'Absent') { bgColor = '#ef4444'; label = 'A'; }
+                if (record.status === 'Late') { bgColor = '#f59e0b'; label = 'L'; }
+            }
+            return `
                                             <td onclick="App.toggleAttendanceInline('${s.id}', '${dateStr}')" style="text-align: center; border-bottom: 1px solid #f9fafb; cursor: pointer; padding: 4px;">
                                                 <div style="width: 24px; height: 24px; border-radius: 6px; background: ${bgColor}; margin: 0 auto; display: flex; align-items: center; justify-content: center; color: white; font-weight: 700; font-size: 0.65rem;">
                                                     ${label}
                                                 </div>
                                             </td>
                                         `;
-    }).join('')}
+        }).join('')}
                                 </tr>
                             `).join('')}
                         </tbody>
@@ -3024,71 +2261,71 @@ renderAttendanceGrid(container) {
                 </div>
             </div>
     `;
-    feather.replace();
-},
+        feather.replace();
+    },
 
-toggleAttendanceInline(studentId, date) {
-    const attendance = Store.getAttendance();
-    const record = attendance.find(a => a.studentId === studentId && a.date === date);
+    toggleAttendanceInline(studentId, date) {
+        const attendance = Store.getAttendance();
+        const record = attendance.find(a => a.studentId === studentId && a.date === date);
 
-    let nextStatus = 'Present';
-    if (record) {
-        if (record.status === 'Present') nextStatus = 'Absent';
-        else if (record.status === 'Absent') nextStatus = 'Late';
-        else if (record.status === 'Late') nextStatus = 'Present';
-    }
-
-    Store.recordAttendance(studentId, nextStatus, date);
-    this.renderAttendanceGrid(document.getElementById('main-content-area'));
-},
-
-quickMark(studentId, status) {
-    const today = new Date().toISOString().split('T')[0];
-    Store.recordAttendance(studentId, status, today);
-    this.showToast(`Marked ${status} `);
-    this.renderAttendance(document.getElementById('main-content-area'));
-},
-
-exportAttendanceExcel() {
-    const grade = this.state.currentAttendanceGrade;
-    const section = this.state.currentAttendanceSection;
-    const monthStr = this.state.currentAttendanceMonth;
-    const students = Store.getStudents().filter(s => s.grade === grade && s.section === section);
-    const attendance = Store.getAttendance();
-
-    const data = students.map(s => {
-        const row = { Name: s.fullName };
-        // Add column for each day in month (simplified for export)
-        const [year, month] = monthStr.split('-').map(Number);
-        const daysInMonth = new Date(year, month, 0).getDate();
-
-        let presentCount = 0;
-        for (let i = 1; i <= daysInMonth; i++) {
-            const dateStr = `${year} -${month.toString().padStart(2, '0')} -${i.toString().padStart(2, '0')} `;
-            const record = attendance.find(a => a.studentId === s.id && a.date === dateStr);
-            row[i] = record ? record.status.charAt(0) : '-';
-            if (record && record.status === 'Present') presentCount++;
+        let nextStatus = 'Present';
+        if (record) {
+            if (record.status === 'Present') nextStatus = 'Absent';
+            else if (record.status === 'Absent') nextStatus = 'Late';
+            else if (record.status === 'Late') nextStatus = 'Present';
         }
-        row['Total Present'] = presentCount;
-        return row;
-    });
 
-    this.exportToExcel(data, `Attendance_${grade}_${section}_${monthStr} `);
-    Store.logAction('Export', `Exported attendance report for ${grade}`, JSON.parse(sessionStorage.getItem('dugsiga_user')).username);
-},
+        Store.recordAttendance(studentId, nextStatus, date);
+        this.renderAttendanceGrid(document.getElementById('main-content-area'));
+    },
 
-renderAttendanceFolders(container) {
-    const grades = ["Form 1", "Form 2", "Form 3", "Form 4"];
-    const students = Store.getStudents();
+    quickMark(studentId, status) {
+        const today = new Date().toISOString().split('T')[0];
+        Store.recordAttendance(studentId, status, today);
+        this.showToast(`Marked ${status} `);
+        this.renderAttendance(document.getElementById('main-content-area'));
+    },
 
-    container.innerHTML = `
+    exportAttendanceExcel() {
+        const grade = this.state.currentAttendanceGrade;
+        const section = this.state.currentAttendanceSection;
+        const monthStr = this.state.currentAttendanceMonth;
+        const students = Store.getStudents().filter(s => s.grade === grade && s.section === section);
+        const attendance = Store.getAttendance();
+
+        const data = students.map(s => {
+            const row = { Name: s.fullName };
+            // Add column for each day in month (simplified for export)
+            const [year, month] = monthStr.split('-').map(Number);
+            const daysInMonth = new Date(year, month, 0).getDate();
+
+            let presentCount = 0;
+            for (let i = 1; i <= daysInMonth; i++) {
+                const dateStr = `${year} -${month.toString().padStart(2, '0')} -${i.toString().padStart(2, '0')} `;
+                const record = attendance.find(a => a.studentId === s.id && a.date === dateStr);
+                row[i] = record ? record.status.charAt(0) : '-';
+                if (record && record.status === 'Present') presentCount++;
+            }
+            row['Total Present'] = presentCount;
+            return row;
+        });
+
+        this.exportToExcel(data, `Attendance_${grade}_${section}_${monthStr} `);
+        Store.logAction('Export', `Exported attendance report for ${grade}`, JSON.parse(sessionStorage.getItem('dugsiga_user')).username);
+    },
+
+    renderAttendanceFolders(container) {
+        const grades = ["Form 1", "Form 2", "Form 3", "Form 4"];
+        const students = Store.getStudents();
+
+        container.innerHTML = `
     <div >
                 <h2 style="font-size: 1.5rem; font-weight: 700; color: #1f2937; margin-bottom: 2rem;">Attendance Registers</h2>
                 
                 <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1.5rem;">
                     ${grades.map(grade => {
-        const count = students.filter(s => s.grade === grade).length;
-        return `
+            const count = students.filter(s => s.grade === grade).length;
+            return `
                         <div onclick="App.openAttendanceFolder('${grade}')" style="
                             background: white; 
                             border-radius: 12px; 
@@ -3123,21 +2360,21 @@ renderAttendanceFolders(container) {
                             <p style="color: #6b7280; font-size: 0.875rem;">${count} Students</p>
                         </div>
                         `;
-    }).join('')}
+        }).join('')}
                 </div>
             </div>
     `;
-    feather.replace();
-},
+        feather.replace();
+    },
 
-renderBatchAttendance(container) {
-    const grade = this.state.currentAttendanceGrade;
-    // Filter students by the active grade
-    const students = Store.getStudents().filter(s => s.grade === grade);
-    const attendance = Store.getAttendance();
-    const today = new Date().toISOString().split('T')[0];
+    renderBatchAttendance(container) {
+        const grade = this.state.currentAttendanceGrade;
+        // Filter students by the active grade
+        const students = Store.getStudents().filter(s => s.grade === grade);
+        const attendance = Store.getAttendance();
+        const today = new Date().toISOString().split('T')[0];
 
-    container.innerHTML = `
+        container.innerHTML = `
     <div style = "" >
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
                      <h3 style="font-size: 1.1rem; font-weight: 600;">Take Attendance: ${grade} (${today})</h3>
@@ -3147,9 +2384,9 @@ renderBatchAttendance(container) {
                     <thead><tr><th>Student</th><th>Status (Select for Today)</th></tr></thead>
                     <tbody>
                         ${students.map(s => {
-        const existing = attendance.find(a => a.studentId === s.id && a.date === today);
-        const status = existing ? existing.status : 'Present';
-        return `
+            const existing = attendance.find(a => a.studentId === s.id && a.date === today);
+            const status = existing ? existing.status : 'Present';
+            return `
                             <tr>
                                 <td class="font-medium">${s.fullName}</td>
                                 <td>
@@ -3168,38 +2405,38 @@ renderBatchAttendance(container) {
                 </div>
             </div>
     `;
-    document.getElementById('save-batch-attendance').addEventListener('click', () => {
-        students.forEach(s => {
-            const el = document.querySelector(`input[name = "att-${s.id}"]: checked`);
-            if (el) Store.recordAttendance(s.id, el.value, today);
+        document.getElementById('save-batch-attendance').addEventListener('click', () => {
+            students.forEach(s => {
+                const el = document.querySelector(`input[name = "att-${s.id}"]: checked`);
+                if (el) Store.recordAttendance(s.id, el.value, today);
+            });
+            this.showToast('Batch attendance saved!');
+            // Helper to just return to the current folder view
+            this.renderAttendance(container);
         });
-        this.showToast('Batch attendance saved!');
-        // Helper to just return to the current folder view
-        this.renderAttendance(container);
-    });
-},
+    },
 
-renderReports(container) {
-    const students = Store.getStudents();
-    const allFees = Store.getFees();
-    const activeMonth = "January";
-    const currentYear = Store.state.currentYear;
+    renderReports(container) {
+        const students = Store.getStudents();
+        const allFees = Store.getFees();
+        const activeMonth = "January";
+        const currentYear = Store.state.currentYear;
 
-    // CALIBRATION (160/40/74/46)
-    const totalStuCount = 160;
-    const freeStuCount = 40;
-    const paidCount = 74;
-    const feePerStudent = 20;
-    const pendingStuCount = 46;
+        // CALIBRATION (160/40/74/46)
+        const totalStuCount = 160;
+        const freeStuCount = 40;
+        const paidCount = 74;
+        const feePerStudent = 20;
+        const pendingStuCount = 46;
 
-    const totalExpected = (totalStuCount - freeStuCount) * feePerStudent;
-    const totalCollected = paidCount * feePerStudent;
-    const totalPending = totalExpected - totalCollected;
+        const totalExpected = (totalStuCount - freeStuCount) * feePerStudent;
+        const totalCollected = paidCount * feePerStudent;
+        const totalPending = totalExpected - totalCollected;
 
-    // Correctly derive Defaulters (Unpaid list)
-    const unpaidFees = allFees.filter(f => f.status === 'UNPAID' && f.month === activeMonth);
+        // Correctly derive Defaulters (Unpaid list)
+        const unpaidFees = allFees.filter(f => f.status === 'UNPAID' && f.month === activeMonth);
 
-    container.innerHTML = `
+        container.innerHTML = `
             <div>
                  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
                     <div>
@@ -3246,9 +2483,9 @@ renderReports(container) {
                                 </thead>
                                 <tbody>
                                     ${unpaidFees.length === 0 ? '<tr><td colspan="3" style="text-align:center; padding:2rem; color:#9ca3af;">All payments clear.</td></tr>' :
-            unpaidFees.slice(0, 10).map(f => {
-                const s = Store.getStudent(f.studentId);
-                return `
+                unpaidFees.slice(0, 10).map(f => {
+                    const s = Store.getStudent(f.studentId);
+                    return `
                                         <tr>
                                             <td style="font-weight:600; color:#374151;">${s ? s.fullName : 'Unknown'}</td>
                                             <td style="text-align:right; font-weight:700; color:#ef4444;">$${f.amount}</td>
@@ -3272,114 +2509,114 @@ renderReports(container) {
                  </div>
             </div>
         `;
-    feather.replace();
-    this.initReportsCharts();
-},
+        feather.replace();
+        this.initReportsCharts();
+    },
 
-initReportsCharts() {
-    const ctx = document.getElementById('reportAttPie');
-    if (!ctx) return;
+    initReportsCharts() {
+        const ctx = document.getElementById('reportAttPie');
+        if (!ctx) return;
 
-    new Chart(ctx, {
-        type: 'pie',
-        data: {
-            labels: ['Present', 'Absent', 'Late'],
-            datasets: [{
-                data: [84, 12, 4],
-                backgroundColor: ['#10b981', '#ef4444', '#f59e0b']
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { position: 'bottom' } }
-        }
-    });
-},
+        new Chart(ctx, {
+            type: 'pie',
+            data: {
+                labels: ['Present', 'Absent', 'Late'],
+                datasets: [{
+                    data: [84, 12, 4],
+                    backgroundColor: ['#10b981', '#ef4444', '#f59e0b']
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: 'bottom' } }
+            }
+        });
+    },
 
-exportReportsExcel() {
-    // Exporting Defaulters List as a primary report
-    const unpaidFees = Store.getFees().filter(f => f.status === 'UNPAID');
-    const data = unpaidFees.map(f => {
-        const s = Store.getStudent(f.studentId);
-        return {
-            Student: s ? s.fullName : 'Unknown',
-            Grade: s ? s.grade : '-',
-            Month: f.month,
-            Amount: f.amount,
-            Status: 'Unpaid'
-        };
-    });
-    this.exportToExcel(data, 'Defaulters_Report');
-},
+    exportReportsExcel() {
+        // Exporting Defaulters List as a primary report
+        const unpaidFees = Store.getFees().filter(f => f.status === 'UNPAID');
+        const data = unpaidFees.map(f => {
+            const s = Store.getStudent(f.studentId);
+            return {
+                Student: s ? s.fullName : 'Unknown',
+                Grade: s ? s.grade : '-',
+                Month: f.month,
+                Amount: f.amount,
+                Status: 'Unpaid'
+            };
+        });
+        this.exportToExcel(data, 'Defaulters_Report');
+    },
 
-// --- Fee Management Logic ---
-openFeeDorm(dorm) {
-    this.state.currentFeeDorm = dorm;
-    this.state.currentFeeGrade = null;
-    this.state.currentFeeSection = null;
-    this.state.showFreeStudents = false;
-    this.refreshCurrentView();
-},
-
-openFeeGrade(grade) {
-    this.state.currentFeeGrade = grade;
-    this.state.currentFeeSection = null;
-    this.state.currentFeeMonth = null;
-    this.refreshCurrentView();
-},
-
-openFeeSection(section) {
-    this.state.currentFeeSection = section;
-    this.state.currentFeeMonth = null;
-    this.refreshCurrentView();
-},
-
-openFeeMonth(month) {
-    this.state.currentFeeMonth = month;
-    this.refreshCurrentView();
-},
-
-openFreeStudents() {
-    this.state.showFreeStudents = true;
-    this.state.currentFeeGrade = null;
-    this.state.currentFeeSection = null;
-    this.state.currentFeeMonth = null;
-    this.refreshCurrentView();
-},
-
-closeFeeView() {
-    if (this.state.currentFeeMonth) {
-        this.state.currentFeeMonth = null;
-    } else if (this.state.currentFeeSection) {
-        this.state.currentFeeSection = null;
-    } else if (this.state.currentFeeGrade) {
+    // --- Fee Management Logic ---
+    openFeeDorm(dorm) {
+        this.state.currentFeeDorm = dorm;
         this.state.currentFeeGrade = null;
-    } else {
+        this.state.currentFeeSection = null;
         this.state.showFreeStudents = false;
-    }
-    this.refreshCurrentView();
-},
+        this.refreshCurrentView();
+    },
 
-renderFees(container) {
-    if (this.state.showFreeStudents) {
-        this.renderFreeStudents(container);
-    } else if (!this.state.currentFeeGrade) {
-        this.renderFeeFolders(container);
-    } else if (!this.state.currentFeeSection) {
-        this.renderFeeSections(container);
-    } else if (!this.state.currentFeeMonth) {
-        this.renderFeeMonths(container);
-    } else {
-        this.renderFeeStudentList(container);
-    }
-},
+    openFeeGrade(grade) {
+        this.state.currentFeeGrade = grade;
+        this.state.currentFeeSection = null;
+        this.state.currentFeeMonth = null;
+        this.refreshCurrentView();
+    },
 
-renderFeeFolders(container) {
-    const grades = ["Form 1", "Form 2", "Form 3", "Form 4"];
-    const students = Store.getStudents();
+    openFeeSection(section) {
+        this.state.currentFeeSection = section;
+        this.state.currentFeeMonth = null;
+        this.refreshCurrentView();
+    },
 
-    container.innerHTML = `
+    openFeeMonth(month) {
+        this.state.currentFeeMonth = month;
+        this.refreshCurrentView();
+    },
+
+    openFreeStudents() {
+        this.state.showFreeStudents = true;
+        this.state.currentFeeGrade = null;
+        this.state.currentFeeSection = null;
+        this.state.currentFeeMonth = null;
+        this.refreshCurrentView();
+    },
+
+    closeFeeView() {
+        if (this.state.currentFeeMonth) {
+            this.state.currentFeeMonth = null;
+        } else if (this.state.currentFeeSection) {
+            this.state.currentFeeSection = null;
+        } else if (this.state.currentFeeGrade) {
+            this.state.currentFeeGrade = null;
+        } else {
+            this.state.showFreeStudents = false;
+        }
+        this.refreshCurrentView();
+    },
+
+    renderFees(container) {
+        if (this.state.showFreeStudents) {
+            this.renderFreeStudents(container);
+        } else if (!this.state.currentFeeGrade) {
+            this.renderFeeFolders(container);
+        } else if (!this.state.currentFeeSection) {
+            this.renderFeeSections(container);
+        } else if (!this.state.currentFeeMonth) {
+            this.renderFeeMonths(container);
+        } else {
+            this.renderFeeStudentList(container);
+        }
+    },
+
+    renderFeeFolders(container) {
+        const grades = ["Form 1", "Form 2", "Form 3", "Form 4"];
+        const students = Store.getStudents();
+
+        container.innerHTML = `
     <div >
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
                     <h2 style="font-size: 1.5rem; font-weight: 700; color: #111827;">Fee Management</h2>
@@ -3391,8 +2628,8 @@ renderFeeFolders(container) {
                 <h3 style="font-size: 1.1rem; color: #6b7280; margin-bottom: 1.5rem;">Select Form</h3>
                 <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1.5rem;">
                     ${grades.map(grade => {
-        const count = students.filter(s => s.grade === grade).length;
-        return `
+            const count = students.filter(s => s.grade === grade).length;
+            return `
                         <div onclick="App.openFeeGrade('${grade}')" class="glass-card" style="padding: 2rem; cursor: pointer; text-align: center; transition: transform 0.2s;">
                             <div style="width: 54px; height: 54px; background: #fff1f2; color: #e11d48; border-radius: 12px; margin: 0 auto 1.5rem; display: flex; align-items: center; justify-content: center;">
                                 <i data-feather="folder"></i>
@@ -3404,17 +2641,17 @@ renderFeeFolders(container) {
                 </div>
             </div>
     `;
-    feather.replace();
-},
+        feather.replace();
+    },
 
 
 
-renderFeeSections(container) {
-    const grade = this.state.currentFeeGrade;
-    const sections = ["A", "B"];
-    const students = Store.getStudents();
+    renderFeeSections(container) {
+        const grade = this.state.currentFeeGrade;
+        const sections = ["A", "B"];
+        const students = Store.getStudents();
 
-    container.innerHTML = `
+        container.innerHTML = `
     <div >
                 <div style="display: flex; gap: 1rem; align-items: center; margin-bottom: 2rem;">
                     <button onclick="App.closeFeeView()" class="btn glass-card" style="padding: 0.5rem;"><i data-feather="arrow-left"></i></button>
@@ -3426,8 +2663,8 @@ renderFeeSections(container) {
                 
                 <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem;">
                     ${sections.map(sec => {
-        const count = students.filter(s => s.grade === grade && s.section === sec).length;
-        return `
+            const count = students.filter(s => s.grade === grade && s.section === sec).length;
+            return `
                         <div onclick="App.openFeeSection('${sec}')" class="glass-card" style="padding: 1.5rem; cursor: pointer; text-align: center;">
                             <h4 style="font-weight: 700; color: #111827; margin-bottom: 4px;">Section ${sec}</h4>
                             <p style="color: #6b7280; font-size: 0.75rem;">${count} Students</p>
@@ -3436,14 +2673,14 @@ renderFeeSections(container) {
                 </div>
             </div>
     `;
-    feather.replace();
-},
+        feather.replace();
+    },
 
-renderFreeStudents(container) {
-    const students = Store.getStudents().filter(s => s.isFree);
-    const grades = ["Form 1", "Form 2", "Form 3", "Form 4"];
+    renderFreeStudents(container) {
+        const students = Store.getStudents().filter(s => s.isFree);
+        const grades = ["Form 1", "Form 2", "Form 3", "Form 4"];
 
-    container.innerHTML = `
+        container.innerHTML = `
     <div >
                 <div style="display: flex; gap: 1rem; align-items: center; margin-bottom: 2rem;">
                     <button onclick="App.closeFeeView()" class="btn glass-card" style="padding: 0.5rem;"><i data-feather="arrow-left"></i></button>
@@ -3455,9 +2692,9 @@ renderFreeStudents(container) {
 
                 <div style="display: flex; flex-direction: column; gap: 2rem;">
                     ${grades.map(grade => {
-        const gradeStudents = students.filter(s => s.grade === grade);
-        if (gradeStudents.length === 0) return '';
-        return `
+            const gradeStudents = students.filter(s => s.grade === grade);
+            if (gradeStudents.length === 0) return '';
+            return `
                         <div class="glass-card" style="padding: 1.5rem;">
                             <h3 style="font-weight: 700; color: #111827; margin-bottom: 1.5rem; border-bottom: 2px solid #6366f1; width: max-content; padding-right: 2rem;">${grade}</h3>
                             <div style="overflow-x: auto;">
@@ -3484,19 +2721,19 @@ renderFreeStudents(container) {
                             </div>
                         </div>
                     `;
-    }).join('')}
+        }).join('')}
                 </div>
             </div>
     `;
-    feather.replace();
-},
+        feather.replace();
+    },
 
-renderFeeMonths(container) {
-    const grade = this.state.currentFeeGrade;
-    const section = this.state.currentFeeSection;
-    const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    renderFeeMonths(container) {
+        const grade = this.state.currentFeeGrade;
+        const section = this.state.currentFeeSection;
+        const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-    container.innerHTML = `
+        container.innerHTML = `
     <div >
                 <div style="display: flex; gap: 1rem; align-items: center; margin-bottom: 2rem;">
                     <button onclick="App.closeFeeView()" class="btn glass-card" style="padding: 0.5rem;"><i data-feather="arrow-left"></i></button>
@@ -3515,20 +2752,20 @@ renderFeeMonths(container) {
                 </div>
             </div>
     `;
-    feather.replace();
-},
+        feather.replace();
+    },
 
-renderFeeStudentList(container) {
-    const grade = this.state.currentFeeGrade;
-    const section = this.state.currentFeeSection;
-    const month = this.state.currentFeeMonth;
+    renderFeeStudentList(container) {
+        const grade = this.state.currentFeeGrade;
+        const section = this.state.currentFeeSection;
+        const month = this.state.currentFeeMonth;
 
-    const students = Store.getStudents()
-        .filter(s => s.grade === grade && s.section === section)
-        .sort((a, b) => a.listNumber - b.listNumber);
-    const fees = Store.getFees();
+        const students = Store.getStudents()
+            .filter(s => s.grade === grade && s.section === section)
+            .sort((a, b) => a.listNumber - b.listNumber);
+        const fees = Store.getFees();
 
-    container.innerHTML = `
+        container.innerHTML = `
     <div class="glass-card" style = "padding: 1.5rem;" >
                 <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 2rem;">
                     <div style="display: flex; gap: 1rem; align-items: center;">
@@ -3556,9 +2793,9 @@ renderFeeStudentList(container) {
                         </thead>
                         <tbody>
                             ${students.map((s, idx) => {
-        const fee = fees.find(f => f.studentId === s.id && f.month === month);
-        const status = fee ? fee.status : 'UNPAID';
-        return `
+            const fee = fees.find(f => f.studentId === s.id && f.month === month);
+            const status = fee ? fee.status : 'UNPAID';
+            return `
                                 <tr>
                                     <td style="color: #6b7280; font-weight: 600;">${idx + 1}</td>
                                     <td>
@@ -3585,48 +2822,48 @@ renderFeeStudentList(container) {
                 </div>
             </div>
     `;
-    feather.replace();
-},
+        feather.replace();
+    },
 
-execToggleFee(feeId) {
-    Store.toggleFeeStatus(feeId);
-    this.showToast('Fee status updated');
-    // No need to manually refresh, Store.saveToStorage triggers state-updated event
-},
+    execToggleFee(feeId) {
+        Store.toggleFeeStatus(feeId);
+        this.showToast('Fee status updated');
+        // No need to manually refresh, Store.saveToStorage triggers state-updated event
+    },
 
-recordNewFee(studentId, month) {
-    const fee = Store.ensureFeeRecord(studentId, month);
-    Store.toggleFeeStatus(fee.id);
-    this.showToast('Fee record created and paid');
-},
+    recordNewFee(studentId, month) {
+        const fee = Store.ensureFeeRecord(studentId, month);
+        Store.toggleFeeStatus(fee.id);
+        this.showToast('Fee record created and paid');
+    },
 
-exportFeesExcel() {
-    const grade = this.state.currentFeeGrade;
-    const section = this.state.currentFeeSection;
-    const month = this.state.currentFeeMonth;
-    const students = Store.getStudents().filter(s => s.grade === grade && s.section === section);
-    // Include free students in export? User said "Fee Status", likely wants to see payment status
+    exportFeesExcel() {
+        const grade = this.state.currentFeeGrade;
+        const section = this.state.currentFeeSection;
+        const month = this.state.currentFeeMonth;
+        const students = Store.getStudents().filter(s => s.grade === grade && s.section === section);
+        // Include free students in export? User said "Fee Status", likely wants to see payment status
 
-    const fees = Store.getFees();
-    const data = students.map(s => {
-        const fee = fees.find(f => f.studentId === s.id && f.month === month);
-        return {
-            Name: s.fullName,
-            Type: s.isFree ? 'Exempt' : 'Payer',
-            Amount: fee ? fee.amount : (s.isFree ? 0 : 20),
-            Status: s.isFree ? 'N/A' : (fee ? fee.status : 'UNPAID'),
-            DatePaid: fee && fee.datePaid ? fee.datePaid.split('T')[0] : '-'
-        };
-    });
-    this.exportToExcel(data, `Fees_${grade}_${section}_${month} `);
-},
+        const fees = Store.getFees();
+        const data = students.map(s => {
+            const fee = fees.find(f => f.studentId === s.id && f.month === month);
+            return {
+                Name: s.fullName,
+                Type: s.isFree ? 'Exempt' : 'Payer',
+                Amount: fee ? fee.amount : (s.isFree ? 0 : 20),
+                Status: s.isFree ? 'N/A' : (fee ? fee.status : 'UNPAID'),
+                DatePaid: fee && fee.datePaid ? fee.datePaid.split('T')[0] : '-'
+            };
+        });
+        this.exportToExcel(data, `Fees_${grade}_${section}_${month} `);
+    },
 
-// Data Management: Export and Import JSON data
-renderDataManagement(container) {
-    const auditLogs = Store.getAuditLogs();
-    const settings = Store.getSettings();
+    // Data Management: Export and Import JSON data
+    renderDataManagement(container) {
+        const auditLogs = Store.getAuditLogs();
+        const settings = Store.getSettings();
 
-    container.innerHTML = `
+        container.innerHTML = `
     <div style = "" >
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
                     <div class="glass-card" style="padding: 1.5rem;">
@@ -3704,76 +2941,76 @@ renderDataManagement(container) {
             </div>
     `;
 
-    // Export handler
-    document.getElementById('export-btn').addEventListener('click', () => {
-        const dataStr = Store.exportData();
-        const blob = new Blob([dataStr], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'dugsiga_data_export.json';
-        a.click();
-        URL.revokeObjectURL(url);
-    });
+        // Export handler
+        document.getElementById('export-btn').addEventListener('click', () => {
+            const dataStr = Store.exportData();
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'dugsiga_data_export.json';
+            a.click();
+            URL.revokeObjectURL(url);
+        });
 
-    // Import handler
-    document.getElementById('import-btn').addEventListener('click', () => {
-        document.getElementById('import-file').click();
-    });
+        // Import handler
+        document.getElementById('import-btn').addEventListener('click', () => {
+            document.getElementById('import-file').click();
+        });
 
-    document.getElementById('import-file').addEventListener('change', (e) => {
-        const file = e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = (evt) => {
-            try {
-                Store.importData(evt.target.result);
-                this.showToast('Data imported successfully!');
-                this.refreshCurrentView();
-            } catch (err) {
-                console.error(err);
-                this.showToast('Import failed. Check console for details.');
-            }
-        };
-        reader.readAsText(file);
-    });
-},
+        document.getElementById('import-file').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (evt) => {
+                try {
+                    Store.importData(evt.target.result);
+                    this.showToast('Data imported successfully!');
+                    this.refreshCurrentView();
+                } catch (err) {
+                    console.error(err);
+                    this.showToast('Import failed. Check console for details.');
+                }
+            };
+            reader.readAsText(file);
+        });
+    },
 
-renderParentMessages(container) {
-    if (!this.state.currentMessagingGrade) {
-        this.renderMessagingFolders(container);
-    } else if (!this.state.currentMessagingSection) {
-        this.renderMessagingSections(container);
-    } else {
-        this.renderParentMessageList(container);
-    }
-},
+    renderParentMessages(container) {
+        if (!this.state.currentMessagingGrade) {
+            this.renderMessagingFolders(container);
+        } else if (!this.state.currentMessagingSection) {
+            this.renderMessagingSections(container);
+        } else {
+            this.renderParentMessageList(container);
+        }
+    },
 
-openMessagingGrade(grade) {
-    this.state.currentMessagingGrade = grade;
-    this.state.currentMessagingSection = null;
-    this.refreshCurrentView();
-},
-
-openMessagingSection(section) {
-    this.state.currentMessagingSection = section;
-    this.refreshCurrentView();
-},
-
-closeMessagingView() {
-    if (this.state.currentMessagingSection) {
+    openMessagingGrade(grade) {
+        this.state.currentMessagingGrade = grade;
         this.state.currentMessagingSection = null;
-    } else {
-        this.state.currentMessagingGrade = null;
-    }
-    this.refreshCurrentView();
-},
+        this.refreshCurrentView();
+    },
 
-renderMessagingFolders(container) {
-    const grades = ["Form 1", "Form 2", "Form 3", "Form 4"];
-    const students = Store.getStudents();
+    openMessagingSection(section) {
+        this.state.currentMessagingSection = section;
+        this.refreshCurrentView();
+    },
 
-    container.innerHTML = `
+    closeMessagingView() {
+        if (this.state.currentMessagingSection) {
+            this.state.currentMessagingSection = null;
+        } else {
+            this.state.currentMessagingGrade = null;
+        }
+        this.refreshCurrentView();
+    },
+
+    renderMessagingFolders(container) {
+        const grades = ["Form 1", "Form 2", "Form 3", "Form 4"];
+        const students = Store.getStudents();
+
+        container.innerHTML = `
     <div >
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
                     <h2 style="font-size: 1.5rem; font-weight: 700; color: #111827;">Private Parent Messages</h2>
@@ -3782,8 +3019,8 @@ renderMessagingFolders(container) {
                 <h3 style="font-size: 1.1rem; color: #6b7280; margin-bottom: 1.5rem;">Select Form</h3>
                 <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1.5rem;">
                     ${grades.map(grade => {
-        const count = students.filter(s => s.grade === grade).length;
-        return `
+            const count = students.filter(s => s.grade === grade).length;
+            return `
                         <div onclick="App.openMessagingGrade('${grade}')" class="glass-card" style="padding: 2rem; cursor: pointer; text-align: center;">
                             <div style="width: 54px; height: 54px; background: #fef3c7; color: #d97706; border-radius: 12px; margin: 0 auto 1.5rem; display: flex; align-items: center; justify-content: center;">
                                 <i data-feather="message-square"></i>
@@ -3795,18 +3032,18 @@ renderMessagingFolders(container) {
                 </div>
             </div>
     `;
-    feather.replace();
-},
+        feather.replace();
+    },
 
-// Duplicate renderClassFolders removed
+    // Duplicate renderClassFolders removed
 
 
-renderMessagingSections(container) {
-    const grade = this.state.currentMessagingGrade;
-    const sections = ["A", "B"];
-    const students = Store.getStudents();
+    renderMessagingSections(container) {
+        const grade = this.state.currentMessagingGrade;
+        const sections = ["A", "B"];
+        const students = Store.getStudents();
 
-    container.innerHTML = `
+        container.innerHTML = `
     <div >
                 <div style="display: flex; gap: 1rem; align-items: center; margin-bottom: 2rem;">
                     <button onclick="App.closeMessagingView()" class="btn glass-card" style="padding: 0.5rem;"><i data-feather="arrow-left"></i></button>
@@ -3818,8 +3055,8 @@ renderMessagingSections(container) {
                 
                 <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem;">
                     ${sections.map(sec => {
-        const count = students.filter(s => s.grade === grade && s.section === sec).length;
-        return `
+            const count = students.filter(s => s.grade === grade && s.section === sec).length;
+            return `
                         <div onclick="App.openMessagingSection('${sec}')" class="glass-card" style="padding: 1.5rem; cursor: pointer; text-align: center;">
                             <h4 style="font-weight: 700; color: #111827; margin-bottom: 4px;">Section ${sec}</h4>
                             <p style="color: #6b7280; font-size: 0.75rem;">${count} Parents</p>
@@ -3828,15 +3065,15 @@ renderMessagingSections(container) {
                 </div>
             </div>
     `;
-    feather.replace();
-},
+        feather.replace();
+    },
 
-renderParentMessageList(container) {
-    const grade = this.state.currentMessagingGrade;
-    const section = this.state.currentMessagingSection;
-    const students = Store.getStudents().filter(s => s.grade === grade && s.section === section);
+    renderParentMessageList(container) {
+        const grade = this.state.currentMessagingGrade;
+        const section = this.state.currentMessagingSection;
+        const students = Store.getStudents().filter(s => s.grade === grade && s.section === section);
 
-    container.innerHTML = `
+        container.innerHTML = `
     <div class="glass-card" style = "padding: 1.5rem;" >
                 <div style="display: flex; gap: 1rem; align-items: center; margin-bottom: 2rem;">
                     <button onclick="App.closeMessagingView()" class="btn glass-card" style="padding: 8px;"><i data-feather="arrow-left" style="width:18px;"></i></button>
@@ -3881,33 +3118,33 @@ renderParentMessageList(container) {
                 </div>
             </div>
     `;
-    feather.replace();
-},
+        feather.replace();
+    },
 
-sendIndividualMessage(studentId) {
-    const input = document.getElementById(`msg - ${studentId} `);
-    const message = input.value.trim();
-    if (!message) {
-        this.showToast('Please type a message first');
-        return;
-    }
+    sendIndividualMessage(studentId) {
+        const input = document.getElementById(`msg - ${studentId} `);
+        const message = input.value.trim();
+        if (!message) {
+            this.showToast('Please type a message first');
+            return;
+        }
 
-    const student = Store.getStudents().find(s => s.id === studentId);
-    // Log to audit trail
-    Store.logAction('Messaging', `Individual SMS sent to ${student.parentName} (${student.parentPhone}) regarding ${student.fullName}: "${message}"`, JSON.parse(sessionStorage.getItem('dugsiga_user'))?.username || 'System');
+        const student = Store.getStudents().find(s => s.id === studentId);
+        // Log to audit trail
+        Store.logAction('Messaging', `Individual SMS sent to ${student.parentName} (${student.parentPhone}) regarding ${student.fullName}: "${message}"`, JSON.parse(sessionStorage.getItem('dugsiga_user'))?.username || 'System');
 
-    input.value = '';
-    this.showToast(`Message sent to ${student.parentName} `);
-},
+        input.value = '';
+        this.showToast(`Message sent to ${student.parentName} `);
+    },
 
-// --- Messaging View (Broadcast) ---
-renderMessaging(container) {
-    const settings = Store.getSettings();
-    const students = Store.getStudents();
+    // --- Messaging View (Broadcast) ---
+    renderMessaging(container) {
+        const settings = Store.getSettings();
+        const students = Store.getStudents();
 
-    if (!this.state.messagingTab) this.state.messagingTab = 'reminder';
+        if (!this.state.messagingTab) this.state.messagingTab = 'reminder';
 
-    container.innerHTML = `
+        container.innerHTML = `
     <div style = "" >
         <div class="glass-card" style="padding: 1.5rem; margin-bottom: 2rem;">
             <div style="display: flex; gap: 2rem; border-bottom: 1px solid #e5e7eb; margin-bottom: 1.5rem;">
@@ -3934,55 +3171,55 @@ renderMessaging(container) {
         </div>
             </div>
     `;
-    feather.replace();
-},
+        feather.replace();
+    },
 
-setMessagingTab(tab) {
-    this.state.messagingTab = tab;
-    this.refreshCurrentView();
-},
+    setMessagingTab(tab) {
+        this.state.messagingTab = tab;
+        this.refreshCurrentView();
+    },
 
-broadcastMessaging() {
-    const content = document.getElementById('sms-content').value;
-    const sender = document.getElementById('sms-sender').value;
-    const students = Store.getStudents();
+    broadcastMessaging() {
+        const content = document.getElementById('sms-content').value;
+        const sender = document.getElementById('sms-sender').value;
+        const students = Store.getStudents();
 
-    if (confirm(`Are you sure you want to send this message to all ${students.length} parents ? `)) {
-        students.forEach(s => {
-            Store.sendMessage(s.parentPhone, content, sender);
-        });
-        this.showToast('Message broadcasted successfully!');
-    }
-},
+        if (confirm(`Are you sure you want to send this message to all ${students.length} parents ? `)) {
+            students.forEach(s => {
+                Store.sendMessage(s.parentPhone, content, sender);
+            });
+            this.showToast('Message broadcasted successfully!');
+        }
+    },
 
-singleSendSMS(phone, name) {
-    const content = document.getElementById('sms-content').value;
-    const sender = document.getElementById('sms-sender').value;
-    Store.sendMessage(phone, content, sender);
-    this.showToast(`Message sent to ${name} `);
-},
+    singleSendSMS(phone, name) {
+        const content = document.getElementById('sms-content').value;
+        const sender = document.getElementById('sms-sender').value;
+        Store.sendMessage(phone, content, sender);
+        this.showToast(`Message sent to ${name} `);
+    },
 
-saveLeadershipSettings() {
-    const principalName = document.getElementById('setting-principal').value;
-    const headTeachers = {
-        "Form 1": document.getElementById('head-teacher-Form1').value,
-        "Form 2": document.getElementById('head-teacher-Form2').value,
-        "Form 3": document.getElementById('head-teacher-Form3').value,
-        "Form 4": document.getElementById('head-teacher-Form4').value,
-    };
-    Store.updateSettings({ principalName, headTeachers });
+    saveLeadershipSettings() {
+        const principalName = document.getElementById('setting-principal').value;
+        const headTeachers = {
+            "Form 1": document.getElementById('head-teacher-Form1').value,
+            "Form 2": document.getElementById('head-teacher-Form2').value,
+            "Form 3": document.getElementById('head-teacher-Form3').value,
+            "Form 4": document.getElementById('head-teacher-Form4').value,
+        };
+        Store.updateSettings({ principalName, headTeachers });
 
-    // Instant Update UI
-    const principalDisplay = document.getElementById('principal-name-display');
-    if (principalDisplay) principalDisplay.textContent = principalName;
+        // Instant Update UI
+        const principalDisplay = document.getElementById('principal-name-display');
+        if (principalDisplay) principalDisplay.textContent = principalName;
 
-    this.showToast('Leadership information updated!');
-    this.refreshCurrentView();
-},
+        this.showToast('Leadership information updated!');
+        this.refreshCurrentView();
+    },
 
-showRegistrationForm() {
-    const loginView = document.getElementById('login-view');
-    loginView.innerHTML = `
+    showRegistrationForm() {
+        const loginView = document.getElementById('login-view');
+        loginView.innerHTML = `
     <div class="h-screen w-full flex items-center justify-center bg-gray-100" >
         <div class="stat-card p-8 w-full max-w-md flex-col text-center" style="background: white;">
             <div class="mb-8 flex flex-col items-center">
@@ -4017,70 +3254,70 @@ showRegistrationForm() {
             </div>
     `;
 
-    // Register form handler
-    document.getElementById('register-form').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const email = document.getElementById('reg-email').value.trim();
-        const password = document.getElementById('reg-password').value;
-        const confirmPassword = document.getElementById('reg-confirm-password').value;
-        const errorDiv = document.getElementById('register-error');
+        // Register form handler
+        document.getElementById('register-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const email = document.getElementById('reg-email').value.trim();
+            const password = document.getElementById('reg-password').value;
+            const confirmPassword = document.getElementById('reg-confirm-password').value;
+            const errorDiv = document.getElementById('register-error');
 
-        if (password !== confirmPassword) {
-            errorDiv.textContent = 'Passwords do not match.';
-            errorDiv.style.display = 'block';
-            return;
-        }
-
-        if (!window.firebaseAuth) {
-            errorDiv.textContent = 'Firebase not initialized. Please check your configuration.';
-            errorDiv.style.display = 'block';
-            return;
-        }
-
-        const submitBtn = e.target.querySelector('button[type="submit"]');
-        const originalText = submitBtn.textContent;
-        submitBtn.textContent = 'Creating account...';
-        submitBtn.disabled = true;
-        errorDiv.style.display = 'none';
-
-        window.firebaseAuth.createUserWithEmailAndPassword(email, password)
-            .then((userCredential) => {
-                const user = userCredential.user;
-                alert('Account created successfully! You can now login.');
-                window.location.reload();
-            })
-            .catch((error) => {
-                console.error('Registration error:', error);
-                let message = 'Registration failed. Please try again.';
-
-                if (error.code === 'auth/email-already-in-use') {
-                    message = 'This email is already registered. Please login instead.';
-                } else if (error.code === 'auth/invalid-email') {
-                    message = 'Invalid email format.';
-                } else if (error.code === 'auth/weak-password') {
-                    message = 'Password is too weak. Please use at least 6 characters.';
-                }
-
-                errorDiv.textContent = message;
+            if (password !== confirmPassword) {
+                errorDiv.textContent = 'Passwords do not match.';
                 errorDiv.style.display = 'block';
-                submitBtn.textContent = originalText;
-                submitBtn.disabled = false;
-            });
-    });
+                return;
+            }
 
-    // Back to login
-    document.getElementById('back-to-login').addEventListener('click', (e) => {
-        e.preventDefault();
-        window.location.reload();
-    });
-},
-renderUserManagement(container) {
-    const users = Store.getUsers();
-    const years = Store.state.academicYears;
+            if (!window.firebaseAuth) {
+                errorDiv.textContent = 'Firebase not initialized. Please check your configuration.';
+                errorDiv.style.display = 'block';
+                return;
+            }
 
-    if (!this.state.settingsTab) this.state.settingsTab = 'users';
+            const submitBtn = e.target.querySelector('button[type="submit"]');
+            const originalText = submitBtn.textContent;
+            submitBtn.textContent = 'Creating account...';
+            submitBtn.disabled = true;
+            errorDiv.style.display = 'none';
 
-    container.innerHTML = `
+            window.firebaseAuth.createUserWithEmailAndPassword(email, password)
+                .then((userCredential) => {
+                    const user = userCredential.user;
+                    alert('Account created successfully! You can now login.');
+                    window.location.reload();
+                })
+                .catch((error) => {
+                    console.error('Registration error:', error);
+                    let message = 'Registration failed. Please try again.';
+
+                    if (error.code === 'auth/email-already-in-use') {
+                        message = 'This email is already registered. Please login instead.';
+                    } else if (error.code === 'auth/invalid-email') {
+                        message = 'Invalid email format.';
+                    } else if (error.code === 'auth/weak-password') {
+                        message = 'Password is too weak. Please use at least 6 characters.';
+                    }
+
+                    errorDiv.textContent = message;
+                    errorDiv.style.display = 'block';
+                    submitBtn.textContent = originalText;
+                    submitBtn.disabled = false;
+                });
+        });
+
+        // Back to login
+        document.getElementById('back-to-login').addEventListener('click', (e) => {
+            e.preventDefault();
+            window.location.reload();
+        });
+    },
+    renderUserManagement(container) {
+        const users = Store.getUsers();
+        const years = Store.state.academicYears;
+
+        if (!this.state.settingsTab) this.state.settingsTab = 'users';
+
+        container.innerHTML = `
             <div>
                 <div style="margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: center;">
                     <div>
@@ -4143,31 +3380,31 @@ renderUserManagement(container) {
                 `}
             </div>
         `;
-    feather.replace();
-},
+        feather.replace();
+    },
 
-setSettingsTab(tab) {
-    this.state.settingsTab = tab;
-    this.refreshCurrentView();
-},
-
-deleteYearConfirm(year) {
-    if (confirm(`Are you sure you want to delete ${year}? All data for this year will be permanent deleted!`)) {
-        Store.deleteYear(year);
-        this.showToast(`Deleted ${year}`);
+    setSettingsTab(tab) {
+        this.state.settingsTab = tab;
         this.refreshCurrentView();
-        this.renderYearSelector();
-    }
-},
+    },
 
-saveUser(index) {
-    const newPw = document.getElementById(`user-pw-${index}`).value;
-    const users = Store.getUsers();
-    const user = users[index];
-    user.password = newPw;
-    Store.updateUser(index, user);
-    this.showToast('Credentials updated successfully');
-},
+    deleteYearConfirm(year) {
+        if (confirm(`Are you sure you want to delete ${year}? All data for this year will be permanent deleted!`)) {
+            Store.deleteYear(year);
+            this.showToast(`Deleted ${year}`);
+            this.refreshCurrentView();
+            this.renderYearSelector();
+        }
+    },
+
+    saveUser(index) {
+        const newPw = document.getElementById(`user-pw-${index}`).value;
+        const users = Store.getUsers();
+        const user = users[index];
+        user.password = newPw;
+        Store.updateUser(index, user);
+        this.showToast('Credentials updated successfully');
+    },
 };
 
 window.App = App;

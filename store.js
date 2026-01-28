@@ -3,7 +3,7 @@ const Store = {
         students: [],
         teachers: [],
         fees: [],
-        teacherAttendance: [], // New: Store for teacher attendance
+        attendance: [],
         auditLogs: [],
         settings: {
             principalName: 'abdulahi abdi',
@@ -22,53 +22,20 @@ const Store = {
             }
         },
         currentUser: null,
-        // Users now stored LOCALLY as per request (Not Secure for Production)
-        // Permissions: dashboard, attendance, students, fees, parents, exams, reports, users, free_students, private_msg, data_mgmt, messaging
+        // USER LIST REMOVED FOR SECURITY. 
+        // Use Firebase Authentication for logins.
+        // Role-based access now uses Firestore document lookups.
+        // USER ROLE MAPPING (Passwords removed for security)
         users: [
-            {
-                email: 'director@alhudaschool.edu',
-                password: 'password123', // Default
-                role: 'owner',
-                name: 'Director',
-                permissions: { dashboard: true, attendance: true, students: true, fees: true, parents: true, exams: true, reports: true, users: true, free_students: true, private_msg: true, data_mgmt: true, messaging: true }
-            },
-            {
-                email: 'principal@alhudaschool.edu',
-                password: 'password123',
-                role: 'principal',
-                name: 'Principal',
-                permissions: { dashboard: true, attendance: true, students: true, fees: true, parents: true, exams: true, reports: true, users: true, free_students: true, private_msg: true, data_mgmt: true, messaging: true }
-            },
-            {
-                email: 'teacher@alhudaschool.edu',
-                password: 'password123',
-                role: 'teacher',
-                name: 'Teacher',
-                permissions: { dashboard: false, attendance: true, students: false, fees: false, parents: false, exams: true, reports: false, users: false, free_students: false, private_msg: false, data_mgmt: false, messaging: false }
-            },
-            {
-                email: 'accounts@alhudaschool.edu',
-                password: 'password123',
-                role: 'fees',
-                name: 'Accounts Officer',
-                permissions: { dashboard: true, attendance: false, students: true, fees: true, parents: true, exams: false, reports: true, users: false, free_students: true, private_msg: false, data_mgmt: false, messaging: false }
-            }
+            { email: 'director@alhudaschool.edu', role: 'owner', name: 'Director' },
+            { email: 'principal@alhudaschool.edu', role: 'principal', name: 'Principal' },
+            { email: 'teacher@alhudaschool.edu', role: 'teacher', name: 'Teacher' },
+            { email: 'accounts@alhudaschool.edu', role: 'fees', name: 'Accounts Officer' }
         ],
         academicYears: ["2025-2026", "2026-2027"],
         currentYear: "2025-2026",
         exams: [],
-
-        // --- NEW FEATURES ---
-        classes: [
-            { name: "Form 1", isFinal: false, hasSections: true, sections: ["A", "B"] },
-            { name: "Form 2", isFinal: false, hasSections: true, sections: ["A", "B"] },
-            { name: "Form 3", isFinal: false, hasSections: true, sections: ["A", "B"] },
-            { name: "Form 4", isFinal: true, hasSections: true, sections: ["A", "B"] }
-        ],
-        salaries: [], // { id, teacherId, amount, date, month, status: 'Paid' }
-        dashboardCards: [], // { title, value, icon, color }
-
-        dataVersion: 9, // Incremented
+        dataVersion: 8,
         lastUpdated: 0 // Used for robust conflict resolution
     },
 
@@ -339,7 +306,6 @@ const Store = {
 
         this.logAction('Add Student', `Added student ${newStudent.fullName}`, sessionStorage.getItem('dugsiga_user') ? JSON.parse(sessionStorage.getItem('dugsiga_user')).username : 'System');
         this.saveToStorage();
-        this.saveToStorage();
         return newStudent;
     },
 
@@ -356,7 +322,7 @@ const Store = {
             studentId,
             month,
             year,
-            amount: 20, // UPDATED TO $20
+            amount: 50, // UPDATED TO $50
             amountPaid: 0,
             status: 'UNPAID',
             datePaid: null
@@ -366,62 +332,6 @@ const Store = {
         return newFee;
     },
 
-    // --- Teacher Attendance (New) ---
-    getTeacherAttendance() {
-        const year = this.state.currentYear;
-        return this.state.teacherAttendance.filter(a => a.date.startsWith(year.split('-')[0]) || a.date.startsWith(year.split('-')[1]));
-    },
-
-    recordTeacherAttendance(teacherId, status, date) {
-        if (!this.state.teacherAttendance) this.state.teacherAttendance = [];
-
-        const existingIndex = this.state.teacherAttendance.findIndex(
-            a => a.teacherId === teacherId && a.date === date
-        );
-
-        if (existingIndex >= 0) {
-            this.state.teacherAttendance[existingIndex].status = status;
-        } else {
-            this.state.teacherAttendance.push({ teacherId, date, status, year: this.state.currentYear });
-        }
-        this.logAction('Teacher Attendance', `Marked ${teacherId} as ${status} for ${date}`, 'System');
-        this.saveToStorage();
-    },
-
-    // --- User Management (New) ---
-    addNewUser(user) {
-        const existing = this.state.users.find(u => u.email === user.email);
-        if (existing) return false;
-
-        this.state.users.push(user);
-        this.logAction('User Mgmt', `Added new user ${user.email}`, 'Admin');
-        this.saveToStorage();
-        return true;
-    },
-
-    updateUser(email, updates) {
-        const index = this.state.users.findIndex(u => u.email === email);
-        if (index !== -1) {
-            this.state.users[index] = { ...this.state.users[index], ...updates };
-            this.logAction('User Mgmt', `Updated user ${email}`, 'Admin');
-            this.saveToStorage();
-            return true;
-        }
-        return false;
-    },
-
-    deleteUser(email) {
-        const index = this.state.users.findIndex(u => u.email === email);
-        if (index !== -1) {
-            this.state.users.splice(index, 1);
-            this.logAction('User Mgmt', `Deleted user ${email}`, 'Admin');
-            this.saveToStorage();
-            return true;
-        }
-        return false;
-    },
-
-    // --- Students ---
     updateStudent(updatedData) {
         const index = this.state.students.findIndex(s => s.id === updatedData.id);
         if (index !== -1) {
@@ -431,44 +341,6 @@ const Store = {
             return true;
         }
         return false;
-    },
-
-    // --- Classes & Sections ---
-    getClasses() {
-        return this.state.classes || [];
-    },
-
-    addClass(c) {
-        if (!this.state.classes) this.state.classes = [];
-        this.state.classes.push(c);
-        this.logAction('Add Class', `Added class: ${c.name} - ${c.section}`, 'System');
-        this.saveToStorage();
-    },
-
-    deleteClass(id) {
-        if (!this.state.classes) return;
-        this.state.classes = this.state.classes.filter(c => c.id !== id);
-        this.logAction('Delete Class', `Deleted class ID: ${id}`, 'System');
-        this.saveToStorage();
-    },
-
-    // --- Dashboard Customization ---
-    getDashboardCards() {
-        return this.state.dashboardCards || [];
-    },
-
-    addDashboardCard(card) {
-        if (!this.state.dashboardCards) this.state.dashboardCards = [];
-        this.state.dashboardCards.push(card);
-        this.logAction('Dashboard', `Added custom card: ${card.title}`, 'System');
-        this.saveToStorage();
-    },
-
-    deleteDashboardCard(id) {
-        if (!this.state.dashboardCards) return;
-        this.state.dashboardCards = this.state.dashboardCards.filter(c => c.id !== id);
-        this.logAction('Dashboard', `Deleted custom card`, 'System');
-        this.saveToStorage();
     },
 
     deleteStudent(id) {
@@ -771,173 +643,46 @@ const Store = {
             ];
         }
 
-        // Seed Exams - CLEARED as per new requirement
-        this.state.exams = [];
-
-        this.saveToStorage();
-    },
-
-    // --- Teacher Attendance ---
-    getTeacherAttendance() {
-        return this.state.teacherAttendance || [];
-    },
-
-    recordTeacherAttendance(teacherId, status, date) {
-        let record = this.state.teacherAttendance.find(a => a.teacherId === teacherId && a.date === date);
-        if (record) {
-            record.status = status;
-        } else {
-            this.state.teacherAttendance.push({ teacherId, date, status });
-        }
-        this.saveToStorage();
-    },
-
-    // --- Exams ---
-    saveExamScores(scores) {
-        scores.forEach(s => {
-            const existingIndex = this.state.exams.findIndex(e =>
-                e.studentId === s.studentId &&
-                e.subject === s.subject &&
-                e.term === s.term
-            );
-
-            if (existingIndex >= 0) {
-                this.state.exams[existingIndex] = { ...this.state.exams[existingIndex], ...s };
-            } else {
-                this.state.exams.push(s);
-            }
-        });
-        this.logAction('Exams', `Updated ${scores.length} exam records`, 'Teacher');
-        this.saveToStorage();
-    },
-
-    getExamRecords(grade, section, subject, term) {
-        return this.state.exams.filter(e =>
-            e.grade === grade &&
-            e.section === section &&
-            e.subject === subject &&
-            e.term === term
-        );
-    },
-
-    getStudentMarks(studentId, term) {
-        return this.state.exams.filter(e => e.studentId === studentId && e.term === term)
-            .map(e => ({ subject: e.subject, mark: e.score }));
-    },
-
-    saveStudentMark(studentId, subject, score, term) {
-        const existingIndex = this.state.exams.findIndex(e =>
-            e.studentId === studentId &&
-            e.subject === subject &&
-            e.term === term
-        );
-
-        const record = {
-            studentId,
-            subject,
-            score: parseFloat(score),
-            term
-        };
-
-        if (existingIndex === -1) {
-            const s = this.getStudent(studentId);
-            if (s) {
-                record.grade = s.grade;
-                record.section = s.section;
-            }
+        // Seed Exams if empty
+        if (!this.state.exams || this.state.exams.length === 0) {
+            this.state.exams = [
+                {
+                    id: 'EXAM-001',
+                    name: 'Test Exam 2025-09-12 19:44:43',
+                    type: 'Teacher-based',
+                    term: 'Term 1',
+                    weight: 33.33,
+                    subjects: 3,
+                    students: 4,
+                    status: 'Open',
+                    date: '2025-09-12T19:44:43'
+                },
+                {
+                    id: 'EXAM-002',
+                    name: 'imtixaan',
+                    type: 'School Import',
+                    term: 'Final',
+                    weight: 100.00,
+                    subjects: 3,
+                    students: 3,
+                    status: 'Open',
+                    date: '2025-09-10T10:00:00'
+                },
+                {
+                    id: 'EXAM-003',
+                    name: 'Final Exam',
+                    type: 'Final',
+                    term: 'Final',
+                    weight: 100.00,
+                    subjects: 3,
+                    students: 0,
+                    status: 'Open',
+                    date: '2025-10-01T08:00:00'
+                }
+            ];
         }
 
-        if (existingIndex >= 0) {
-            this.state.exams[existingIndex] = { ...this.state.exams[existingIndex], ...record };
-        } else {
-            this.state.exams.push(record);
-        }
         this.saveToStorage();
-    },
-
-    // --- Helpers ---
-    getStudent(id) {
-        return this.state.students.find(s => s.id === id);
-    },
-
-    deleteTeacher(id) {
-        this.state.teachers = this.state.teachers.filter(t => t.id !== id);
-        this.saveToStorage();
-    },
-
-    deleteUser(email) {
-        this.state.users = this.state.users.filter(u => u.email !== email);
-        this.saveToStorage();
-    },
-
-
-    addNewUser(user) {
-        this.state.users.push(user);
-        this.saveToStorage();
-    },
-
-    // --- Classes & Sections ---
-    getClasses() {
-        return this.state.classes || [];
-    },
-
-    saveClasses(classes) {
-        this.state.classes = classes;
-        this.saveToStorage();
-    },
-
-    addClass(name) {
-        if (!this.state.classes.find(c => c.name === name)) {
-            this.state.classes.push({ name, isFinal: false, hasSections: true, sections: [] });
-            this.saveToStorage();
-            return true;
-        }
-        return false;
-    },
-
-    deleteClass(name) {
-        this.state.classes = this.state.classes.filter(c => c.name !== name);
-        this.saveToStorage();
-    },
-
-    updateClass(oldName, newData) {
-        const index = this.state.classes.findIndex(c => c.name === oldName);
-        if (index !== -1) {
-            this.state.classes[index] = { ...this.state.classes[index], ...newData };
-            this.saveToStorage();
-        }
-    },
-
-    // --- Salaries ---
-    getSalaries() {
-        return this.state.salaries || [];
-    },
-
-    recordSalaryPayment(payment) {
-        // payment: { id, teacherId, amount, date, month, status: 'Paid' }
-        if (!payment.id) payment.id = 'SAL-' + Date.now();
-        this.state.salaries.push(payment);
-        this.logAction('Finance', `Recorded salary payment for ${payment.month}`, 'Admin');
-        this.saveToStorage();
-    },
-
-    // --- Dashboard Customization ---
-    getDashboardCards() {
-        return this.state.dashboardCards || [];
-    },
-
-    addDashboardCard(card) {
-        this.state.dashboardCards.push(card);
-        this.saveToStorage();
-    },
-
-    // --- Helper for Persistent Date ---
-    getLastAttendanceDate() {
-        return localStorage.getItem('last_attendance_date');
-    },
-
-    setLastAttendanceDate(date) {
-        localStorage.setItem('last_attendance_date', date);
     },
 
     exportData() {
