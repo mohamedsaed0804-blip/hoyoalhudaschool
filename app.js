@@ -313,6 +313,79 @@ const App = {
                 if (window.innerWidth <= 768) toggleSidebar(false);
             });
         });
+
+        // --- NEW EVENT LISTENERS ---
+
+        // Exam Marks Modal
+        const closeExamModal = () => this.toggleModal('exam-marks-modal', false);
+        document.getElementById('exam-marks-modal')?.addEventListener('click', (e) => {
+            if (e.target === document.getElementById('exam-marks-modal')) closeExamModal();
+        });
+        document.getElementById('close-exam-modal')?.addEventListener('click', closeExamModal);
+        document.getElementById('cancel-exam-modal')?.addEventListener('click', closeExamModal);
+
+        document.getElementById('exam-marks-form')?.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const studentId = formData.get('studentId');
+            const term = formData.get('term');
+            const subjects = ['Islamic', 'Arabic', 'Somali', 'Math', 'Science', 'Social', 'English', 'Geography', 'History', 'Physics', 'Biology'];
+            const scores = [];
+            subjects.forEach(sub => {
+                const val = formData.get(`subject_${sub}`);
+                if (val !== '') {
+                    scores.push({ studentId, subject: sub, term, mark: parseFloat(val) || 0 });
+                }
+            });
+            if (scores.length > 0) {
+                Store.saveExamScores(scores);
+                this.toggleModal('exam-marks-modal', false);
+                this.showToast('Marks saved successfully!');
+            }
+        });
+
+        // User Management Listeners
+        const closeUserModal = () => this.toggleModal('add-user-modal', false);
+        document.getElementById('add-user-modal')?.addEventListener('click', (e) => {
+            if (e.target === document.getElementById('add-user-modal')) closeUserModal();
+        });
+        document.getElementById('close-user-modal')?.addEventListener('click', closeUserModal);
+        document.getElementById('cancel-user-modal')?.addEventListener('click', closeUserModal);
+
+        document.getElementById('user-form')?.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const isEdit = formData.get('isEdit') === 'true';
+            const permissions = {
+                dashboard: formData.get('perm_dashboard') === 'true',
+                attendance: formData.get('perm_attendance') === 'true',
+                teacher_attendance: formData.get('perm_teacher_attendance') === 'true',
+                students: formData.get('perm_students') === 'true',
+                fees: formData.get('perm_fees') === 'true',
+                exams: formData.get('perm_exams') === 'true',
+                reports: formData.get('perm_reports') === 'true',
+                users: formData.get('perm_users') === 'true',
+                free_students: formData.get('perm_free_students') === 'true',
+                private_msg: formData.get('perm_private_msg') === 'true',
+                data_mgmt: formData.get('perm_data_mgmt') === 'true',
+                messaging: formData.get('perm_messaging') === 'true',
+            };
+            const userData = {
+                name: formData.get('name'),
+                email: formData.get('email'),
+                password: formData.get('password'),
+                role: formData.get('role'),
+                permissions: permissions
+            };
+            if (isEdit) {
+                if (Store.updateUser(userData.email, userData)) this.showToast('User updated');
+            } else {
+                if (Store.addNewUser(userData)) this.showToast('User added');
+                else { alert('User email already exists'); return; }
+            }
+            this.toggleModal('add-user-modal', false);
+            this.refreshCurrentView();
+        });
     },
 
     toggleModal(modalId, show) {
@@ -574,74 +647,69 @@ const App = {
         const attendance = Store.getAttendance();
         const fees = Store.getFees();
 
-        // 1. Basic Counts
-        const totalStudents = students.length;
+        // 1. Calculations
+        const activeStudents = students.filter(s => s.status === 'Active').length;
         const maleStudents = students.filter(s => s.gender === 'Male').length;
         const femaleStudents = students.filter(s => s.gender === 'Female').length;
-        const totalTeachers = teachers.length;
-
-        // 2. Academic & Financial
         const graduated = students.filter(s => s.status === 'Graduated').length;
+
+        const totalTeachers = teachers.length;
+        const totalSalaries = teachers.reduce((sum, t) => sum + (t.salary || 0), 0);
 
         const currentMonth = new Date().toLocaleString('default', { month: 'long' });
         const monthlyFees = fees.filter(f => f.month === currentMonth);
-        const collected = monthlyFees.filter(f => f.status === 'PAID').reduce((sum, f) => sum + f.amountPaid, 0);
-
-        const currentYearPrefix = Store.state.currentYear.split('-')[0];
-        const monthlyAttendance = attendance.filter(a => a.date.startsWith(new Date().toISOString().slice(0, 7))).length;
-        const totalAttendance = attendance.length;
-
-        // 3. Salaries & Daily Stats
-        const totalSalaries = teachers.reduce((sum, t) => sum + (t.salary || 0), 0);
-        const paidThisMonth = monthlyFees.filter(f => f.status === 'PAID').length; // Count of paid students
+        const collectedThisMonth = monthlyFees.filter(f => f.status === 'PAID').reduce((sum, f) => sum + f.amountPaid, 0);
+        const expectedRevenue = activeStudents * 20;
+        const pendingRevenue = Math.max(0, expectedRevenue - collectedThisMonth);
 
         const today = new Date().toISOString().split('T')[0];
         const todayAtt = attendance.filter(a => a.date === today);
         const presentToday = todayAtt.filter(a => a.status === 'Present').length;
         const absentToday = todayAtt.filter(a => a.status === 'Absent').length;
+        const lateToday = todayAtt.filter(a => a.status === 'Late').length;
 
         container.innerHTML = `
             <div class="animate-fade-in">
-                <h2 style="font-size:1.5rem; font-weight:bold; color:var(--color-primary-text); margin-bottom:1.5rem;">Dashboard</h2>
+                <h2 class="text-2xl font-bold mb-6">Management Dashboard</h2>
                 
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.5rem;">
-                    <!-- Row 1 -->
-                    ${this.createStatCard('Total Students', totalStudents, 'users', '#3b82f6')}
-                    ${this.createStatCard('Male Students', maleStudents, 'arrow-up', '#3b82f6')}
-                    ${this.createStatCard('Female Students', femaleStudents, 'user', '#ec4899')} <!-- Assuming 'user' as female icon alternative if needed -->
-                    ${this.createStatCard('Total Teachers', totalTeachers, 'briefcase', '#10b981')}
-
-                    <!-- Row 2 -->
-                    ${this.createStatCard('Graduated Students', graduated, 'award', '#f59e0b')}
-                    ${this.createStatCard('Total Collected This Month', `$${collected.toFixed(2)}`, 'dollar-sign', '#10b981')}
-                    ${this.createStatCard('Total Attendance This Month', monthlyAttendance, 'calendar', '#3b82f6')}
-                    ${this.createStatCard('All Total Attendance', totalAttendance, 'check-square', '#ec4899')}
-
-                    <!-- Row 3 -->
-                    ${this.createStatCard('Total Teachers & Staff Salaries', `$${totalSalaries.toFixed(2)}`, 'dollar-sign', '#ef4444')}
-                    ${this.createStatCard('Total Paid This Month', paidThisMonth, 'check-circle', '#10b981')}
-                    ${this.createStatCard('Present Today', presentToday, 'check', '#10b981')}
-                    ${this.createStatCard('Absent Today', absentToday, 'x', '#ef4444')}
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                    <!-- Section 1: Students -->
+                    ${this.createStatCard('Total Students', students.length, 'users', '#3b82f6')}
+                    ${this.createStatCard('Male', maleStudents, 'user', '#3b82f6')}
+                    ${this.createStatCard('Female', femaleStudents, 'user', '#ec4899')}
+                    ${this.createStatCard('Graduated', graduated, 'award', '#f59e0b')}
                 </div>
 
-                <div class="row mt-4">
-                    <div class="col-md-8">
-                        <div class="card glass-card">
-                            <h3 style="font-size:1.1rem; font-weight:600; margin-bottom:1rem;">Attendance Trend (Last 7 Days)</h3>
-                            <canvas id="attendanceChart"></canvas>
-                        </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                    <!-- Section 2: Staff & Attendance -->
+                    ${this.createStatCard('Teachers', totalTeachers, 'briefcase', '#10b981')}
+                    ${this.createStatCard('Total Salaries', `$${totalSalaries.toFixed(2)}`, 'dollar-sign', '#ef4444')}
+                    ${this.createStatCard('Present Today', presentToday, 'check-circle', '#10b981')}
+                    ${this.createStatCard('Absent Today', absentToday, 'x-circle', '#ef4444')}
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                    <!-- Section 3: Financials -->
+                    ${this.createStatCard('Collected', `$${collectedThisMonth.toFixed(2)}`, 'plus-circle', '#10b981')}
+                    ${this.createStatCard('Expected', `$${expectedRevenue.toFixed(2)}`, 'target', '#3b82f6')}
+                    ${this.createStatCard('Pending', `$${pendingRevenue.toFixed(2)}`, 'alert-circle', '#f59e0b')}
+                    ${this.createStatCard('Late Today', lateToday, 'clock', '#f59e0b')}
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-8">
+                    <div class="card glass-card">
+                        <h3 class="font-bold mb-4">Attendance Trend (Last 7 Days)</h3>
+                        <div style="height:300px;"><canvas id="attendanceChart"></canvas></div>
                     </div>
-                    <div class="col-md-4">
-                        <div class="card glass-card">
-                            <h3 style="font-size:1.1rem; font-weight:600; margin-bottom:1rem;">Fee Collection</h3>
-                            <canvas id="revenueChart"></canvas>
-                        </div>
+                    <div class="card glass-card">
+                        <h3 class="font-bold mb-4">Fee Collection</h3>
+                        <div style="height:300px;"><canvas id="revenueChart"></canvas></div>
                     </div>
                 </div>
             </div>
         `;
 
-        this.renderCharts();
+        setTimeout(() => this.renderCharts(), 100);
         feather.replace();
     },
 
