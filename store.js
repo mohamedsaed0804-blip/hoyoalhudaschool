@@ -398,6 +398,27 @@ const Store = {
         return false;
     },
 
+    // --- Classes ---
+    getClasses() {
+        return this.state.classes || [];
+    },
+
+    addClass(newClass) {
+        if (!this.state.classes) this.state.classes = [];
+        this.state.classes.push(newClass);
+        this.logAction('Add Class', `Created class ${newClass.name} - ${newClass.section}`, 'System');
+        this.saveToStorage();
+        return newClass;
+    },
+
+    deleteClass(id) {
+        if (!this.state.classes) return false;
+        this.state.classes = this.state.classes.filter(c => c.id !== id);
+        this.logAction('Delete Class', `Deleted class ID: ${id}`, 'System');
+        this.saveToStorage();
+        return true;
+    },
+
     // --- Fees ---
     getFees() {
         const year = this.state.currentYear;

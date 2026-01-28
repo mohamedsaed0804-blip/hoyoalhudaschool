@@ -621,6 +621,9 @@ const App = {
             this.state.currentExamsSection = null;
             this.state.currentExamsSubject = null;
         }
+        if (viewName !== 'salaries') {
+            this.state.currentSalaryMonth = null;
+        }
 
         document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
         const activeLink = document.querySelector(`.nav-item[data-view="${viewName}"]`);
@@ -635,7 +638,9 @@ const App = {
             'reports': 'Reports',
             'messaging': 'Messaging',
             'parent-messages': 'Private Parent Messages',
-            'exams': 'Examination Management'
+            'exams': 'Examination Management',
+            'salaries': 'Teacher Salaries',
+            'classes': 'Classes & Sections'
         }[viewName] || 'Dashboard';
 
         this.refreshCurrentView();
@@ -801,12 +806,235 @@ const App = {
         feather.replace();
     },
 
-    renderAssignments(container) {
+    renderSalaries(container) {
+        const teachers = Store.getTeachers();
+        const currentMonth = this.state.currentSalaryMonth || new Date().toLocaleString('default', { month: 'long' });
+
         container.innerHTML = `
-            <div class="p-8 text-center glass-card">
-                <i data-feather="tool" style="width: 48px; height: 48px; color: var(--color-sidebar-bg); margin-bottom: 1rem;"></i>
-                <h2 class="text-2xl font-bold mb-2">Teacher Assignments</h2>
-                <p class="text-secondary-text">This module is under construction.</p>
+            <div class="flex flex-col gap-6 animate-fade-in">
+                <div class="flex justify-between items-center">
+                    <div>
+                        <h2 class="text-2xl font-bold">Teacher Salaries</h2>
+                        <p class="text-secondary-text">Manage payroll and salary payments</p>
+                    </div>
+                    <div class="flex gap-4">
+                        <select onchange="App.filterSalaries(this.value)" class="form-input" style="width: auto;">
+                            ${this.generateMonthOptions(currentMonth)}
+                        </select>
+                        <button class="btn btn-primary" onclick="alert('Export Payroll feature coming soon')">
+                            <i data-feather="download"></i> Export Payroll
+                        </button>
+                    </div>
+                </div>
+
+                <div class="table-container glass-card" style="padding: 0;">
+                    <table class="table">
+                        <thead style="background: #f8fafc;">
+                            <tr>
+                                <th style="padding: 1rem 1.5rem;">Teacher Name</th>
+                                <th>Position/Subject</th>
+                                <th>Monthly Salary</th>
+                                <th>Paid Amount</th>
+                                <th>Balance</th>
+                                <th>Status</th>
+                                <th style="text-align: right;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${teachers.map(t => {
+            const payments = Store.getState().salaryPayments || [];
+            const monthlyPayment = payments.find(p => p.teacherId === t.id && p.month === currentMonth);
+            const paidAmount = monthlyPayment ? monthlyPayment.amount : 0;
+            const balance = (t.salary || 0) - paidAmount;
+            const status = balance <= 0 ? 'Paid' : (paidAmount > 0 ? 'Partial' : 'Pending');
+            const statusColor = status === 'Paid' ? '#10b981' : (status === 'Partial' ? '#f59e0b' : '#ef4444');
+
+            return `
+                                    <tr>
+                                        <td style="padding: 1rem 1.5rem; font-weight: 600;">${t.name}</td>
+                                        <td>${t.subject || 'Staff'}</td>
+                                        <td style="font-weight: 600;">$${(t.salary || 0).toFixed(2)}</td>
+                                        <td style="color: #10b981; font-weight: 600;">$${paidAmount.toFixed(2)}</td>
+                                        <td style="color: #ef4444; font-weight: 600;">$${balance.toFixed(2)}</td>
+                                        <td>
+                                            <span style="background: ${statusColor}15; color: ${statusColor}; padding: 4px 10px; border-radius: 99px; font-size: 0.75rem; font-weight: 700;">
+                                                ${status}
+                                            </span>
+                                        </td>
+                                        <td style="text-align: right; padding-right: 1.5rem;">
+                                            ${status !== 'Paid' ? `
+                                                <button onclick="App.openPaySalaryModal('${t.id}')" class="btn btn-sm" style="background: #6366f1; color: white;">Pay Now</button>
+                                            ` : `
+                                                <span style="color: #10b981; font-size: 0.85rem; font-weight: 600;"><i data-feather="check" style="width:14px; display:inline; vertical-align:middle;"></i> Completed</span>
+                                            `}
+                                        </td>
+                                    </tr>
+                                `;
+        }).join('')}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="mt-8">
+                    <h3 class="text-xl font-bold mb-4">Recent Payment History</h3>
+                    <div class="table-container glass-card" style="padding: 0;">
+                        <table class="table">
+                            <thead style="background: #f8fafc;">
+                                <tr>
+                                    <th style="padding: 1rem 1.5rem;">Date</th>
+                                    <th>Teacher</th>
+                                    <th>Month</th>
+                                    <th>Amount</th>
+                                    <th>Payment Method</th>
+                                    <th>Reference</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${(Store.getState().salaryPayments || []).slice(-5).reverse().map(p => {
+            const teacher = teachers.find(t => t.id === p.teacherId);
+            return `
+                                        <tr>
+                                            <td style="padding: 1rem 1.5rem;">${p.date}</td>
+                                            <td style="font-weight: 500;">${teacher ? teacher.name : 'Unknown'}</td>
+                                            <td>${p.month}</td>
+                                            <td style="font-weight: 600; color: #10b981;">$${p.amount.toFixed(2)}</td>
+                                            <td>${p.method || 'Cash'}</td>
+                                            <td style="color: #64748b; font-size: 0.85rem;">${p.id}</td>
+                                        </tr>
+                                    `;
+        }).join('')}
+                                ${(Store.getState().salaryPayments || []).length === 0 ? '<tr><td colspan="6" class="text-center py-4 text-secondary-text">No payment records found.</td></tr>' : ''}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        `;
+        feather.replace();
+    },
+
+    renderTeacherAttendance(container) {
+        const teachers = Store.getTeachers();
+        const today = new Date().toISOString().split('T')[0];
+
+        container.innerHTML = `
+            <div class="flex flex-col gap-6 animate-fade-in">
+                <div class="flex justify-between items-center">
+                    <div>
+                        <h2 class="text-2xl font-bold">Teacher Attendance</h2>
+                        <p class="text-secondary-text">Daily attendance tracking for staff</p>
+                    </div>
+                    <div class="flex gap-4">
+                        <input type="date" id="teacher-attendance-date" class="form-input" value="${today}" onchange="App.loadTeacherAttendance(this.value)">
+                        <button class="btn btn-primary" onclick="App.saveTeacherAttendance()">
+                            <i data-feather="save"></i> Save Attendance
+                        </button>
+                    </div>
+                </div>
+
+                <div class="table-container glass-card" style="padding: 0;">
+                    <table class="table">
+                        <thead style="background: #f8fafc;">
+                            <tr>
+                                <th style="padding: 1rem 1.5rem; width: 300px;">Teacher Name</th>
+                                <th>Subject</th>
+                                <th style="text-align: center;">Status</th>
+                                <th style="text-align: right; padding-right: 1.5rem;">Remarks</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${teachers.map(t => {
+            const att = (Store.getState().teacherAttendance || []).find(a => a.teacherId === t.id && a.date === today);
+            const currentStatus = att ? att.status : '';
+
+            return `
+                                    <tr>
+                                        <td style="padding: 1rem 1.5rem;">
+                                            <div style="font-weight: 600; color: #1e293b;">${t.name}</div>
+                                            <div style="font-size: 0.75rem; color: #64748b;">${t.id}</div>
+                                        </td>
+                                        <td>${t.subject || 'Staff'}</td>
+                                        <td>
+                                            <div class="flex justify-center gap-4">
+                                                <label class="attendance-radio present">
+                                                    <input type="radio" name="att-${t.id}" value="Present" ${currentStatus === 'Present' ? 'checked' : ''}>
+                                                    <span>P</span>
+                                                </label>
+                                                <label class="attendance-radio absent">
+                                                    <input type="radio" name="att-${t.id}" value="Absent" ${currentStatus === 'Absent' ? 'checked' : ''}>
+                                                    <span>A</span>
+                                                </label>
+                                                <label class="attendance-radio late">
+                                                    <input type="radio" name="att-${t.id}" value="Late" ${currentStatus === 'Late' ? 'checked' : ''}>
+                                                    <span>L</span>
+                                                </label>
+                                            </div>
+                                        </td>
+                                        <td style="text-align: right; padding-right: 1.5rem;">
+                                            <input type="text" class="form-input" id="remark-${t.id}" placeholder="Note..." value="${att ? att.remark : ''}" style="width: 150px; font-size: 0.85rem; padding: 4px 8px;">
+                                        </td>
+                                    </tr>
+                                `;
+        }).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        `;
+        feather.replace();
+    },
+
+    renderClasses(container) {
+        const classes = Store.getClasses();
+        const teachers = Store.getTeachers();
+
+        container.innerHTML = `
+            <div class="flex flex-col gap-6 animate-fade-in">
+                <div class="flex justify-between items-center">
+                    <div>
+                        <h2 class="text-2xl font-bold">Classes & Sections</h2>
+                        <p class="text-secondary-text">Manage school grade levels and assigned teachers</p>
+                    </div>
+                    <button onclick="App.openAddClassModal()" class="btn btn-primary">
+                        <i data-feather="plus"></i> Add Class
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    ${classes.map(c => {
+            const headTeacher = teachers.find(t => t.id === c.teacherId);
+            const studentCount = Store.getStudents().filter(s => s.grade === c.name && s.section === c.section).length;
+
+            return `
+                            <div class="glass-card p-6 border-l-4" style="border-left-color: #6366f1;">
+                                <div class="flex justify-between items-start mb-4">
+                                    <div>
+                                        <h3 class="text-xl font-bold" style="color: #1e293b;">${c.name} - Section ${c.section}</h3>
+                                        <p style="color: #64748b; font-size: 0.875rem;">${studentCount} Students Enrolled</p>
+                                    </div>
+                                    <button onclick="if(confirm('Delete class?')) { Store.deleteClass('${c.id}'); App.refreshCurrentView(); }" class="btn" style="color: #ef4444; background: none; border: none; padding: 0;">
+                                        <i data-feather="trash-2" style="width: 18px;"></i>
+                                    </button>
+                                </div>
+                                <div style="background: #f8fafc; padding: 12px; border-radius: 8px; display: flex; align-items: center; gap: 12px;">
+                                    <div style="width: 40px; height: 40px; background: #eef2ff; color: #6366f1; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold;">
+                                        ${headTeacher ? headTeacher.name.charAt(0) : '?'}
+                                    </div>
+                                    <div>
+                                        <p style="font-size: 0.75rem; color: #64748b; margin: 0;">Head Teacher</p>
+                                        <p style="font-weight: 600; color: #334155; margin: 0;">${headTeacher ? headTeacher.name : 'Not Assigned'}</p>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+        }).join('')}
+                    ${classes.length === 0 ? `
+                        <div class="col-span-full p-12 text-center glass-card">
+                            <i data-feather="book-open" style="width:48px; height:48px; color:#cbd5e1; margin-bottom:1rem;"></i>
+                            <p class="text-secondary-text">No classes defined yet. Add your first class to get started.</p>
+                        </div>
+                    ` : ''}
+                </div>
             </div>
         `;
         feather.replace();
@@ -3473,170 +3701,238 @@ const App = {
         Store.updateUser(index, user);
         this.showToast('Credentials updated successfully');
     },
+
+    renderCharts() {
+        // Attendance Chart (Last 7 Days)
+        const attendanceCtx = document.getElementById('attendanceChart')?.getContext('2d');
+        if (attendanceCtx) {
+            const today = new Date();
+            const days = [];
+            for (let i = 6; i >= 0; i--) {
+                const d = new Date(today);
+                d.setDate(today.getDate() - i);
+                days.push(d.toISOString().split('T')[0]);
+            }
+
+            const attendance = Store.getAttendance();
+            const attData = days.map(day => {
+                const dayRecords = attendance.filter(a => a.date === day);
+                return dayRecords.length > 0 ? dayRecords.filter(r => r.status === 'Present').length : 0;
+            });
+
+            if (window.myAttChart) window.myAttChart.destroy();
+            window.myAttChart = new Chart(attendanceCtx, {
+                type: 'line',
+                data: {
+                    labels: days.map(d => new Date(d).toLocaleDateString(undefined, { weekday: 'short' })),
+                    datasets: [{
+                        label: 'Present Students',
+                        data: attData,
+                        borderColor: '#3b82f6',
+                        backgroundColor: '#3b82f620',
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: true } }
+                }
+            });
+        }
+
+        // Revenue Chart (Monthly)
+        const revenueCtx = document.getElementById('revenueChart')?.getContext('2d');
+        if (revenueCtx) {
+            const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+            const fees = Store.getFees();
+            const revData = months.map(m => {
+                return fees.filter(f => f.month === m && f.status === 'PAID').reduce((sum, f) => sum + f.amountPaid, 0);
+            });
+
+            if (window.myRevChart) window.myRevChart.destroy();
+            window.myRevChart = new Chart(revenueCtx, {
+                type: 'bar',
+                data: {
+                    labels: months.map(m => m.substring(0, 3)),
+                    datasets: [{
+                        label: 'Collected ($)',
+                        data: revData,
+                        backgroundColor: '#10b981',
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+    },
+
+    loadTeacherAttendance(date) {
+        // Refresh the view to show attendance for the selected date
+        this.state.currentTeacherAttendanceDate = date;
+        this.refreshCurrentView();
+    },
+
+    saveTeacherAttendance() {
+        const date = document.getElementById('teacher-attendance-date').value;
+        const teachers = Store.getTeachers();
+        const attendanceData = teachers.map(t => {
+            const status = document.querySelector(`input[name="att-${t.id}"]:checked`)?.value || 'Absent';
+            const remark = document.getElementById(`remark-${t.id}`).value;
+            return {
+                id: `TATT-${Date.now()}-${t.id}`,
+                teacherId: t.id,
+                date: date,
+                status: status,
+                remark: remark
+            };
+        });
+
+        // Update state
+        if (!Store.getState().teacherAttendance) Store.getState().teacherAttendance = [];
+
+        // Remove existing records for this date
+        Store.getState().teacherAttendance = Store.getState().teacherAttendance.filter(a => a.date !== date);
+
+        // Add new records
+        Store.getState().teacherAttendance.push(...attendanceData);
+        Store.saveToStorage();
+
+        this.showToast('Teacher attendance saved successfully!');
+        this.refreshCurrentView();
+    },
+
+    // --- Helpers ---
+    generateMonthOptions(selectedMonth) {
+        const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+        return months.map(m => `<option value="${m}" ${selectedMonth === m ? 'selected' : ''}>${m}</option>`).join('');
+    },
+
+    filterSalaries(month) {
+        this.state.currentSalaryMonth = month;
+        this.refreshCurrentView();
+    },
+
+    openPaySalaryModal(teacherId) {
+        const teacher = Store.getTeachers().find(t => t.id === teacherId);
+        const currentMonth = this.state.currentSalaryMonth || new Date().toLocaleString('default', { month: 'long' });
+
+        const modalHtml = `
+            <div class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 animate-fade-in" id="salary-modal">
+                <div class="bg-white rounded-xl p-8 w-full max-w-md shadow-2xl">
+                    <h2 class="text-2xl font-bold mb-4">Pay Salary</h2>
+                    <p class="text-secondary-text mb-6">Recording payment for <strong>${teacher.name}</strong> for the month of <strong>${currentMonth}</strong>.</p>
+                    
+                    <form id="salary-payment-form" class="space-y-4">
+                        <input type="hidden" name="teacherId" value="${teacherId}">
+                        <input type="hidden" name="month" value="${currentMonth}">
+                        
+                        <div>
+                            <label class="block text-sm font-medium mb-1">Amount to Pay ($)</label>
+                            <input type="number" name="amount" class="form-input" value="${teacher.salary}" step="0.01" required>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium mb-1">Payment Method</label>
+                            <select name="method" class="form-input">
+                                <option value="Cash">Cash</option>
+                                <option value="EVC Plus">EVC Plus</option>
+                                <option value="Sahay">Sahay</option>
+                                <option value="Bank Transfer">Bank Transfer</option>
+                            </select>
+                        </div>
+
+                        <div class="flex gap-4 mt-8">
+                            <button type="button" onclick="document.getElementById('salary-modal').remove()" class="btn flex-1 bg-gray-100">Cancel</button>
+                            <button type="submit" class="btn btn-primary flex-1">Confirm Payment</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        `;
+        document.body.insertAdjacentHTML('beforeend', modalHtml);
+
+        document.getElementById('salary-payment-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const payment = {
+                id: 'PAY-' + Date.now(),
+                teacherId: formData.get('teacherId'),
+                month: formData.get('month'),
+                amount: parseFloat(formData.get('amount')),
+                method: formData.get('method'),
+                date: new Date().toISOString().split('T')[0]
+            };
+
+            if (!Store.getState().salaryPayments) Store.getState().salaryPayments = [];
+            Store.getState().salaryPayments.push(payment);
+            Store.saveToStorage();
+
+            document.getElementById('salary-modal').remove();
+            this.showToast('Salary payment recorded!');
+            this.refreshCurrentView();
+        });
+    },
+
+    openAddClassModal() {
+        const teachers = Store.getTeachers();
+        const modalHtml = `
+            <div class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 animate-fade-in" id="class-modal">
+                <div class="bg-white rounded-xl p-8 w-full max-w-md shadow-2xl">
+                    <h2 class="text-2xl font-bold mb-6">Add New Class</h2>
+                    <form id="class-form" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium mb-1">Grade Level</label>
+                            <select name="name" class="form-input" required>
+                                <option value="Form 1">Form 1</option>
+                                <option value="Form 2">Form 2</option>
+                                <option value="Form 3">Form 3</option>
+                                <option value="Form 4">Form 4</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-1">Section</label>
+                            <input type="text" name="section" class="form-input" placeholder="e.g. A, B, C" required>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-1">Head Teacher</label>
+                            <select name="teacherId" class="form-input" required>
+                                <option value="">Select Teacher...</option>
+                                ${teachers.map(t => `<option value="${t.id}">${t.name}</option>`).join('')}
+                            </select>
+                        </div>
+                        <div class="flex gap-4 mt-8">
+                            <button type="button" onclick="document.getElementById('class-modal').remove()" class="btn flex-1 bg-gray-100">Cancel</button>
+                            <button type="submit" class="btn btn-primary flex-1">Create Class</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        `;
+        document.body.insertAdjacentHTML('beforeend', modalHtml);
+
+        document.getElementById('class-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const newClass = {
+                id: 'CLS-' + Date.now(),
+                name: formData.get('name'),
+                section: formData.get('section'),
+                teacherId: formData.get('teacherId')
+            };
+            Store.addClass(newClass);
+            document.getElementById('class-modal').remove();
+            this.showToast('New class created!');
+            this.refreshCurrentView();
+        });
+    }
 };
 
 window.App = App;
-// --- Updated Dashboard & Charts Implementation ---
-App.renderDashboard = function (container) {
-    const students = Store.getStudents();
-    const teachers = Store.getTeachers();
-    const attendance = Store.getAttendance();
-    const fees = Store.getFees();
-
-    // --- 1. Student Calculations ---
-    const totalStudents = students.length;
-    const maleStudents = students.filter(s => s.gender === 'Male').length;
-    const femaleStudents = students.filter(s => s.gender === 'Female').length;
-    const graduated = students.filter(s => s.status === 'Graduated').length;
-    const activeStudents = students.filter(s => s.status === 'Active').length;
-
-    // --- 2. Staff Calculations ---
-    const totalTeachers = teachers.length;
-    const totalSalaries = teachers.reduce((sum, t) => sum + (t.salary || 0), 0);
-
-    // --- 3. Attendance Calculations ---
-    const totalAttendance = attendance.length;
-    const today = new Date().toISOString().split('T')[0];
-    const todayAtt = attendance.filter(a => a.date === today);
-    const presentToday = todayAtt.filter(a => a.status === 'Present').length;
-    const absentToday = todayAtt.filter(a => a.status === 'Absent').length;
-    const lateToday = todayAtt.filter(a => a.status === 'Late').length;
-
-    // --- 4. Financial Calculations ---
-    const currentMonth = new Date().toLocaleString('default', { month: 'long' });
-    const monthlyFees = fees.filter(f => f.month === currentMonth);
-
-    // Collected: Actual payments made this month
-    const collectedThisMonth = monthlyFees.filter(f => f.status === 'PAID').reduce((sum, f) => sum + f.amountPaid, 0);
-
-    // Expected: Total expected from ALL active students (assuming $20/student standard)
-    const expectedRevenue = activeStudents * 20;
-
-    // Pending: Expected - Collected (approximate)
-    const pendingRevenue = Math.max(0, expectedRevenue - collectedThisMonth);
-
-    // Expenses/Paid: For now, using Salaries as the main expense
-    const totalPaidExpenses = totalSalaries;
-
-    container.innerHTML = `
-        <div class="animate-fade-in">
-            <h2 style="font-size:1.5rem; font-weight:bold; color:var(--color-primary-text); margin-bottom:1.5rem;">Dashboard</h2>
-            
-            <!-- Section 1: Student Information -->
-            <h3 style="font-size:0.875rem; font-weight:600; color:#6b7280; margin-bottom:1rem; text-transform:uppercase; letter-spacing:0.05em;">Student Information</h3>
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 2rem;">
-                ${this.createStatCard('Total Students', totalStudents, 'users', '#3b82f6')}
-                ${this.createStatCard('Male Students', maleStudents, 'arrow-up', '#3b82f6')}
-                ${this.createStatCard('Female Students', femaleStudents, 'user', '#ec4899')}
-                ${this.createStatCard('Graduated Students', graduated, 'award', '#f59e0b')}
-            </div>
-
-            <!-- Section 2: Teacher & Staff Information -->
-            <h3 style="font-size:0.875rem; font-weight:600; color:#6b7280; margin-bottom:1rem; text-transform:uppercase; letter-spacing:0.05em;">Teacher & Staff</h3>
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 2rem;">
-                ${this.createStatCard('Total Teachers', totalTeachers, 'briefcase', '#10b981')}
-                ${this.createStatCard('Total Teachers & Staff Salaries', `$${totalSalaries.toFixed(2)}`, 'dollar-sign', '#ef4444')}
-            </div>
-
-            <!-- Section 3: Attendance Information -->
-            <h3 style="font-size:0.875rem; font-weight:600; color:#6b7280; margin-bottom:1rem; text-transform:uppercase; letter-spacing:0.05em;">Attendance Information</h3>
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 2rem;">
-                ${this.createStatCard('All Total Attendance', totalAttendance, 'archive', '#6366f1')}
-                ${this.createStatCard('Present Today', presentToday, 'check-circle', '#10b981')}
-                ${this.createStatCard('Absent Today', absentToday, 'x-circle', '#ef4444')}
-                ${this.createStatCard('Late Students', lateToday, 'clock', '#f59e0b')}
-            </div>
-
-            <!-- Section 4: Financial Information -->
-            <h3 style="font-size:0.875rem; font-weight:600; color:#6b7280; margin-bottom:1rem; text-transform:uppercase; letter-spacing:0.05em;">Financial Information</h3>
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 2rem;">
-                ${this.createStatCard('Total Collected This Month', `$${collectedThisMonth.toFixed(2)}`, 'plus-circle', '#10b981')}
-                ${this.createStatCard('Total Paid This Month', `$${totalPaidExpenses.toFixed(2)}`, 'minus-circle', '#ef4444')}
-                ${this.createStatCard('Pending Revenue', `$${pendingRevenue.toFixed(2)}`, 'alert-circle', '#f59e0b')}
-                ${this.createStatCard('Expected Revenue', `$${expectedRevenue.toFixed(2)}`, 'target', '#3b82f6')}
-            </div>
-
-            <div class="row mt-4">
-                <div class="col-md-8">
-                    <div class="card glass-card">
-                        <h3 style="font-size:1.1rem; font-weight:600; margin-bottom:1rem;">Attendance Trend (Last 7 Days)</h3>
-                        <div style="height: 300px;">
-                            <canvas id="attendanceChart"></canvas>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-md-4">
-                    <div class="card glass-card">
-                        <h3 style="font-size:1.1rem; font-weight:600; margin-bottom:1rem;">Fee Collection</h3>
-                        <div style="height: 300px;">
-                            <canvas id="revenueChart"></canvas>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    `;
-
-    this.renderCharts();
-    feather.replace();
-};
-
-App.renderCharts = function () {
-    // Attendance Chart (Last 7 Days)
-    const attendanceCtx = document.getElementById('attendanceChart')?.getContext('2d');
-    if (attendanceCtx) {
-        const days = Array.from({ length: 7 }, (_, i) => {
-            const d = new Date();
-            d.setDate(d.getDate() - (6 - i));
-            return d.toISOString().split('T')[0];
-        });
-
-        const attData = days.map(day => {
-            return Store.getAttendance().filter(a => a.date === day && a.status === 'Present').length;
-        });
-
-        new Chart(attendanceCtx, {
-            type: 'line',
-            data: {
-                labels: days.map(d => new Date(d).toLocaleDateString(undefined, { weekday: 'short' })),
-                datasets: [{
-                    label: 'Present Students',
-                    data: attData,
-                    borderColor: '#3b82f6',
-                    backgroundColor: '#3b82f620',
-                    tension: 0.4,
-                    fill: true
-                }]
-            },
-            options: { responsive: true, maintainAspectRatio: false }
-        });
-    }
-
-    // Revenue Chart (Last 12 Months)
-    const revenueCtx = document.getElementById('revenueChart')?.getContext('2d');
-    if (revenueCtx) {
-        const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-        const fees = Store.getFees();
-
-        // Calculate total collected per month for all available data
-        const revData = months.map(m => {
-            return fees.filter(f => f.month === m && f.status === 'PAID').reduce((sum, f) => sum + f.amountPaid, 0);
-        });
-
-        new Chart(revenueCtx, {
-            type: 'bar',
-            data: {
-                labels: months.map(m => m.substring(0, 3)),
-                datasets: [{
-                    label: 'Collected ($)',
-                    data: revData,
-                    backgroundColor: '#10b981',
-                    borderRadius: 4
-                }]
-            },
-            options: { responsive: true, maintainAspectRatio: false }
-        });
-    }
-};
-
 document.addEventListener('DOMContentLoaded', () => App.init());
